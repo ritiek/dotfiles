@@ -286,7 +286,7 @@ index 0000000..dc0a7f4
 +	require.Nil(t, plain.Reasoning)
 +}
 diff --git a/core/providers/openai/models.go b/core/providers/openai/models.go
-index b9ac947..2a5ae54 100644
+index b9ac947..bd4839a 100644
 --- a/core/providers/openai/models.go
 +++ b/core/providers/openai/models.go
 @@ -3,6 +3,7 @@ package openai
@@ -311,7 +311,7 @@ index b9ac947..2a5ae54 100644
  			if result.AliasValue != "" {
  				entry.Alias = schemas.Ptr(result.AliasValue)
  			}
-@@ -59,14 +55,71 @@ func (model *OpenAIModel) ToBifrostModelRetrieveResponse(providerKey schemas.Mod
+@@ -59,14 +55,65 @@ func (model *OpenAIModel) ToBifrostModelRetrieveResponse(providerKey schemas.Mod
  		return nil
  	}
  
@@ -363,13 +363,7 @@ index b9ac947..2a5ae54 100644
 +		entry.MaxOutputTokens = entry.TopProvider.MaxCompletionTokens
 +	}
 +	providerUtils.ApplyCatalogMetadata(&entry, model.Limit, model.Capabilities)
-+	// OpenRouter-style readers take the output limit from top_provider only.
-+	if entry.MaxOutputTokens != nil && (entry.TopProvider == nil || entry.TopProvider.MaxCompletionTokens == nil) {
-+		if entry.TopProvider == nil {
-+			entry.TopProvider = &schemas.TopProvider{}
-+		}
-+		entry.TopProvider.MaxCompletionTokens = entry.MaxOutputTokens
-+	}
++	entry.TopProvider = providerUtils.WithOutputLimit(entry.TopProvider, entry.MaxOutputTokens)
 +	return entry
 +}
 +
@@ -391,7 +385,7 @@ index b9ac947..2a5ae54 100644
  	}
  }
  
-@@ -91,6 +144,7 @@ func ToOpenAIModelRetrieveResponse(response *schemas.BifrostModelRetrieveRespons
+@@ -91,6 +138,7 @@ func ToOpenAIModelRetrieveResponse(response *schemas.BifrostModelRetrieveRespons
  	} else if response.MaxInputTokens != nil {
  		openaiModel.ContextWindow = response.MaxInputTokens // Fallback to MaxInputTokens if ContextLength is not set
  	}
@@ -399,7 +393,7 @@ index b9ac947..2a5ae54 100644
  	return openaiModel
  }
  
-@@ -118,6 +172,7 @@ func ToOpenAIListModelsResponse(response *schemas.BifrostListModelsResponse) *Op
+@@ -118,6 +166,7 @@ func ToOpenAIListModelsResponse(response *schemas.BifrostListModelsResponse) *Op
  		} else if model.MaxInputTokens != nil {
  			openaiModel.ContextWindow = model.MaxInputTokens // Fallback to MaxInputTokens if ContextLength is not set
  		}
@@ -482,10 +476,10 @@ index 7ae5f67..3bbf193 100644
  		return err
 diff --git a/core/providers/utils/modelmetadata.go b/core/providers/utils/modelmetadata.go
 new file mode 100644
-index 0000000..fef711b
+index 0000000..c6ff573
 --- /dev/null
 +++ b/core/providers/utils/modelmetadata.go
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,162 @@
 +package utils
 +
 +import (
@@ -609,6 +603,20 @@ index 0000000..fef711b
 +	}
 +}
 +
++// WithOutputLimit returns topProvider carrying output as max_completion_tokens when it has none:
++// OpenRouter-style readers take the output limit from top_provider only.
++func WithOutputLimit(topProvider *schemas.TopProvider, output *int) *schemas.TopProvider {
++	if output == nil || (topProvider != nil && topProvider.MaxCompletionTokens != nil) {
++		return topProvider
++	}
++	filled := schemas.TopProvider{}
++	if topProvider != nil {
++		filled = *topProvider
++	}
++	filled.MaxCompletionTokens = output
++	return &filled
++}
++
 +// ApplyDisplayName names a custom provider's model "<display_name>/<upstream name>",
 +// using the model ID when the upstream gave no name.
 +func ApplyDisplayName(model *schemas.Model, cfg *schemas.CustomProviderConfig) {
@@ -646,6 +654,81 @@ index 51fc295..b4480bc 100644
  }
  
  // IsOperationAllowed checks if a specific operation is allowed for this custom provider
+diff --git a/framework/modelcatalog/modelinfo.go b/framework/modelcatalog/modelinfo.go
+index a003a6a..c7bedfc 100644
+--- a/framework/modelcatalog/modelinfo.go
++++ b/framework/modelcatalog/modelinfo.go
+@@ -70,7 +70,16 @@ func (mc *ModelCatalog) enrichModel(model *schemas.Model) {
+ 	if entry == nil && model.Alias != nil {
+ 		entry = mc.GetPricingEntryForModel(*model.Alias, provider)
+ 	}
++	// A gateway serving another vendor's models (Meridian: owned_by "anthropic")
++	// has no datasheet rows of its own; the vendor's rows carry the limits, but
++	// not the gateway's prices.
++	if entry == nil && model.OwnedBy != nil && *model.OwnedBy != "" {
++		if vendor := mc.GetPricingEntryForModel(modelName, schemas.ModelProvider(*model.OwnedBy)); vendor != nil {
++			entry = &PricingEntry{ContextLength: vendor.ContextLength, MaxInputTokens: vendor.MaxInputTokens, MaxOutputTokens: vendor.MaxOutputTokens}
++		}
++	}
+ 	ApplyModelInfo(model, entry)
++	model.TopProvider = providerUtils.WithOutputLimit(model.TopProvider, model.MaxOutputTokens)
+ }
+ 
+ // ApplyModelInfo merges catalog metadata from entry into model, filling only
+@@ -164,7 +173,9 @@ func ApplyModelInfo(model *schemas.Model, entry *PricingEntry) {
+ 	if entry.CostPerRequest != nil {
+ 		pricing.Request = new(formatCost(*entry.CostPerRequest))
+ 	}
+-	model.Pricing = pricing
++	if *pricing != (schemas.Pricing{}) {
++		model.Pricing = pricing
++	}
+ }
+ 
+ // CalculateRequestCost returns the dollar cost of resp, resolving governance
+diff --git a/framework/modelcatalog/modelinfo_test.go b/framework/modelcatalog/modelinfo_test.go
+index 870c412..273fb52 100644
+--- a/framework/modelcatalog/modelinfo_test.go
++++ b/framework/modelcatalog/modelinfo_test.go
+@@ -310,6 +310,8 @@ func TestApplyModelInfoNilSafe(t *testing.T) {
+ // ID, fall back to the alias, keep provider-reported values and be nil-safe.
+ func TestEnrichModelsResponsesFromCatalog(t *testing.T) {
+ 	mc := modelInfoCatalog(t)
++	// As Bifrost does for every configured provider, custom ones included.
++	schemas.RegisterKnownProvider("meridian")
+ 	providerLimit := 1000
+ 	resp := &schemas.BifrostListModelsResponse{Data: []schemas.Model{
+ 		{ID: "anthropic/claude-opus-5"},
+@@ -317,6 +319,8 @@ func TestEnrichModelsResponsesFromCatalog(t *testing.T) {
+ 		{ID: "anthropic/claude-opus-5", MaxInputTokens: &providerLimit},
+ 		{ID: "anthropic/retired-model"},
+ 		{ID: "anthropic/unknown-model"},
++		{ID: "meridian/claude-opus-5", OwnedBy: schemas.Ptr("anthropic")},
++		{ID: "meridian/claude-opus-5", OwnedBy: schemas.Ptr("openai")},
+ 	}}
+ 
+ 	mc.EnrichListModelsResponse(resp)
+@@ -336,6 +340,20 @@ func TestEnrichModelsResponsesFromCatalog(t *testing.T) {
+ 	if resp.Data[4].MaxInputTokens != nil || resp.Data[4].Pricing != nil {
+ 		t.Errorf("unknown model must stay unenriched, got %#v", resp.Data[4])
+ 	}
++	// A provider without rows of its own falls back to the vendor in owned_by,
++	// for limits only, with the output limit also where OpenRouter-style readers look.
++	if out := resp.Data[5].MaxOutputTokens; out == nil || *out != 64000 {
++		t.Errorf("owned_by fallback MaxOutputTokens = %v, want 64000", out)
++	}
++	if tp := resp.Data[5].TopProvider; tp == nil || tp.MaxCompletionTokens == nil || *tp.MaxCompletionTokens != 64000 {
++		t.Errorf("owned_by fallback TopProvider = %#v, want max_completion_tokens 64000", tp)
++	}
++	if resp.Data[5].Pricing != nil {
++		t.Errorf("owned_by fallback must not carry the vendor's prices, got %#v", resp.Data[5].Pricing)
++	}
++	if resp.Data[6].MaxOutputTokens != nil {
++		t.Errorf("owned_by without a matching row must stay unenriched, got %#v", resp.Data[6])
++	}
+ 
+ 	retrieved := &schemas.BifrostModelRetrieveResponse{Model: schemas.Model{ID: "anthropic/claude-opus-5"}}
+ 	mc.EnrichModelRetrieveResponse(retrieved)
 diff --git a/transports/config.schema.json b/transports/config.schema.json
 index d8f41e9..28a348d 100644
 --- a/transports/config.schema.json
