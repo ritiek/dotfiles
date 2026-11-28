@@ -223,7 +223,8 @@ in
       - Unless stated otherwise, Use `sudo nixos-rebuild switch --flake </path/to/>#<flake>`
         to rebuild NixOS configuration and do NOT use `home-manager switch`. This applies only
         when rebuilding the machine you (opencode) are running on. To deploy to any other
-        machine, use `deploy -s </path/to/>#<flake>`.
+        machine, use `deploy -s </path/to/>#<flake>`. Prefer building for aarch64 targets on
+        `ssh -A alcove.lion-zebra.ts.net`.
     ''
     + ''
       - If a request fails with a rate limit error or anything, retry it through the 3proxy
