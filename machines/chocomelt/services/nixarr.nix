@@ -1,4 +1,4 @@
-{ config, lib, pkgs, everythingElsePath, ... }:
+{ config, lib, pkgs, everythingElsePath, homelabMediaPath, ... }:
 
 let
   # qBittorrent's systemd service runs with a minimal PATH (coreutils/findutils/
@@ -241,6 +241,29 @@ in
   };
 
   users.users.jellyfin.extraGroups = [ "video" "render" ];
+
+  # TubeArchivist's videos from pilab (machines/pilab/compose/tubearchivist),
+  # for the TubeArchivist Jellyfin plugin. Point the Jellyfin library at
+  # exactly this path, not a subfolder: Jellyfin skips an empty/unreachable
+  # library root instead of pruning it, but prunes folders that go missing.
+  # Automount keeps the mountpoint present and retries on access, which also
+  # recovers after pilab remounts HOMELAB_MEDIA; soft is safe since it's ro.
+  boot.supportedFilesystems = [ "nfs" ];
+  fileSystems."/media/tubearchivist" = {
+    device = "pilab.lion-zebra.ts.net:${homelabMediaPath}/services/tubearchivist/videos";
+    fsType = "nfs";
+    options = [
+      "ro"
+      "nfsvers=4.2"
+      "soft"
+      "noatime"
+      "noauto"
+      "_netdev"
+      "x-systemd.automount"
+      "x-systemd.idle-timeout=10min"
+      "x-systemd.mount-timeout=10s"
+    ];
+  };
 
   # Self-healing ownership fixups for the migrated pilab data: nixarr's
   # hardcoded per-service UIDs (radarr=275, sonarr=274, bazarr=232,

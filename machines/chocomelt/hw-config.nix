@@ -29,9 +29,12 @@ let
   });
 
   everythingElsePath = "/media/EVERYTHING_ELSE";
+  # Lives on pilab (machines/pilab/hw-config.nix); used for NFS paths from it.
+  homelabMediaPath = "/media/HOMELAB_MEDIA";
 in
 {
   _module.args.everythingElsePath = everythingElsePath;
+  _module.args.homelabMediaPath = homelabMediaPath;
 
   imports = [
     inputs.rockchip.nixosModules.sdImageRockchip

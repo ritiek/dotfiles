@@ -62,7 +62,8 @@
     ./compose/n8n
     ./compose/transmission
     ./compose/qbittorrent.nix
-    ./compose/jellyfin.nix
+    # Jellyfin moved to chocomelt (machines/chocomelt/services/nixarr.nix).
+    # ./compose/jellyfin.nix
     ./compose/radarr.nix
     ./compose/sonarr.nix
     ./compose/bazarr.nix

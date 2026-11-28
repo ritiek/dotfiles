@@ -44,6 +44,10 @@ let
         ${homelabMediaPath}
     fi
 
+    # Re-read the TubeArchivist export (mp=${homelabMediaPath}) now that the
+    # drive is mounted, instead of waiting out nfsd's export cache.
+    systemctl restart nfs-server.service
+
     # EVERYTHING_ELSE lives on chocomelt. Hand it the same passphrase over SSH;
     # this key's forced command there runs mediaserver-start (unlock, mount,
     # start the media stack). A failure there must not stop pilab's services.
@@ -75,8 +79,7 @@ let
       systemctl start docker-pihole.service
       systemctl start docker-uptime-kuma.service
       systemctl start docker-immich.service
-      # systemctl start docker-tubearchivist.service
-      systemctl start autostart-tubearchivist.service
+      systemctl start docker-tubearchivist.service
       systemctl start docker-paperless-ngx-webserver.service
       # systemctl start docker-filebrowser-quantum.service
       systemctl start autostart-copyparty.service
@@ -248,6 +251,10 @@ in
         # referencing the device, so "cryptsetup close" loops forever on
         # "Device or resource busy". EVERYTHING_ELSE is on chocomelt
         # (mediaserver-unmount there).
+        #
+        # nfsd pins the exported TubeArchivist videos dir; release it first.
+        systemctl stop nfs-server.service
+
         for dev in HOMELAB_MEDIA; do
           mapper="/dev/mapper/$dev"
           [ -e "$mapper" ] || continue
@@ -281,7 +288,7 @@ in
         systemctl stop docker-compose-pihole-root.target
         systemctl stop docker-compose-uptime-kuma-root.target
         systemctl stop docker-compose-immich-root.target
-        systemctl stop autostart-tubearchivist.service docker-compose-tubearchivist-root.target
+        systemctl stop docker-compose-tubearchivist-root.target
         systemctl stop docker-compose-paperless-ngx-root.target
         # systemctl stop docker-compose-filebrowser-quantum-root.target
         systemctl stop autostart-copyparty.service docker-compose-copyparty-root.target
