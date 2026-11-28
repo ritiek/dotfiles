@@ -78,18 +78,10 @@ index 0000000..858a639
 +	require.Equal(t, "Meridian/claude-odd", *response.Data[2].Name)
 +}
 diff --git a/core/providers/anthropic/models.go b/core/providers/anthropic/models.go
-index f04b17c..d74882d 100644
+index f04b17c..b00f495 100644
 --- a/core/providers/anthropic/models.go
 +++ b/core/providers/anthropic/models.go
-@@ -1,6 +1,7 @@
- package anthropic
- 
- import (
-+	"encoding/json"
- 	"strings"
- 	"time"
- 
-@@ -46,14 +47,7 @@ func (response *AnthropicListModelsResponse) ToBifrostListModelsResponse(provide
+@@ -46,14 +46,7 @@ func (response *AnthropicListModelsResponse) ToBifrostListModelsResponse(provide
  			if included[resolvedKey] {
  				continue
  			}
@@ -105,7 +97,7 @@ index f04b17c..d74882d 100644
  			if result.AliasValue != "" {
  				entry.Alias = schemas.Ptr(result.AliasValue)
  			}
-@@ -114,13 +108,43 @@ func (model *AnthropicModel) ToBifrostModelRetrieveResponse(providerKey schemas.
+@@ -114,13 +107,22 @@ func (model *AnthropicModel) ToBifrostModelRetrieveResponse(providerKey schemas.
  	}
  
  	return &schemas.BifrostModelRetrieveResponse{
@@ -121,9 +113,6 @@ index f04b17c..d74882d 100644
 +	}
 +}
 +
-+// anthropicEffortLevels lists the effort levels a capabilities.effort block can carry, lowest first.
-+var anthropicEffortLevels = []string{"low", "medium", "high", "xhigh", "max"}
-+
 +// toBifrostModel maps an Anthropic model onto a Bifrost model with the given ID,
 +// reading the context size and the supported effort levels it advertises.
 +func (model *AnthropicModel) toBifrostModel(id string) schemas.Model {
@@ -135,26 +124,8 @@ index f04b17c..d74882d 100644
 +		MaxInputTokens:  model.MaxInputTokens,
 +		MaxOutputTokens: model.MaxTokens,
 +		ProviderExtra:   model.Capabilities,
-+	}
-+	// {"effort": {"supported": true, "low": {"supported": true}, ...}}
-+	capabilities := providerUtils.DecodeOptional[struct {
-+		Effort map[string]json.RawMessage `json:"effort"`
-+	}](model.Capabilities)
-+	if capabilities == nil || string(capabilities.Effort["supported"]) != "true" {
-+		return entry
-+	}
-+	var efforts []string
-+	for _, level := range anthropicEffortLevels {
-+		flag := providerUtils.DecodeOptional[struct {
-+			Supported bool `json:"supported"`
-+		}](capabilities.Effort[level])
-+		if flag != nil && flag.Supported {
-+			efforts = append(efforts, level)
-+		}
-+	}
-+	if len(efforts) > 0 {
-+		entry.Reasoning = &schemas.ModelReasoning{SupportedEfforts: efforts}
  	}
++	providerUtils.ApplyCatalogMetadata(&entry, nil, model.Capabilities)
 +	return entry
  }
 diff --git a/core/providers/anthropic/types.go b/core/providers/anthropic/types.go
@@ -171,10 +142,10 @@ index 5945419..9d99025 100644
  
 diff --git a/core/providers/openai/modelmetadata_test.go b/core/providers/openai/modelmetadata_test.go
 new file mode 100644
-index 0000000..6ec6d32
+index 0000000..dc0a7f4
 --- /dev/null
 +++ b/core/providers/openai/modelmetadata_test.go
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,139 @@
 +package openai
 +
 +import (
@@ -290,6 +261,8 @@ index 0000000..6ec6d32
 +		 "supports":{"reasoning_effort":["max","low","high"],"tool_calls":true}}},
 +		{"id":"kimi-k3.1-pro","name":"Kimi K3.1 Pro","limit":{"context":1048576,"output":65536},
 +		 "capabilities":{"tools":{"supported":true},"reasoning":{"supported":true,"effort":["low","high","max"]}}},
++		{"id":"claude-opus-5-5","display_name":"Claude Opus 5.5","context_window":1000000,
++		 "capabilities":{"effort":{"high":{"supported":true},"low":{"supported":true},"max":{"supported":true},"medium":{"supported":true},"xhigh":{"supported":false},"supported":true}}},
 +		{"id":"plain","capabilities":"text"}
 +	]}`), &response))
 +
@@ -303,7 +276,12 @@ index 0000000..6ec6d32
 +	require.Equal(t, 65536, *gogo.MaxOutputTokens)
 +	require.Equal(t, []string{"low", "high", "max"}, gogo.Reasoning.SupportedEfforts)
 +
-+	plain := response.Data[2].toBifrostModel("x/plain")
++	// Meridian on the OpenAI wire passes on Anthropic's effort block.
++	meridian := response.Data[2].toBifrostModel("meridian/claude-opus-5-5")
++	require.Equal(t, 1000000, *meridian.ContextLength)
++	require.Equal(t, []string{"low", "medium", "high", "max"}, meridian.Reasoning.SupportedEfforts)
++
++	plain := response.Data[3].toBifrostModel("x/plain")
 +	require.Nil(t, plain.ContextLength)
 +	require.Nil(t, plain.Reasoning)
 +}
@@ -504,13 +482,14 @@ index 7ae5f67..3bbf193 100644
  		return err
 diff --git a/core/providers/utils/modelmetadata.go b/core/providers/utils/modelmetadata.go
 new file mode 100644
-index 0000000..927050a
+index 0000000..fef711b
 --- /dev/null
 +++ b/core/providers/utils/modelmetadata.go
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,148 @@
 +package utils
 +
 +import (
++	"encoding/json"
 +	"slices"
 +	"strings"
 +
@@ -547,8 +526,9 @@ index 0000000..927050a
 +}
 +
 +// catalogLimit and catalogCapabilities are the model metadata of catalogs that nest it differently:
-+// GitHub Copilot ({"capabilities":{"limits":{...},"supports":{"reasoning_effort":[...]}}})
-+// and OpenCode Go ({"limit":{"context","output"},"capabilities":{"reasoning":{"effort":[...]}}}).
++// GitHub Copilot ({"capabilities":{"limits":{...},"supports":{"reasoning_effort":[...]}}}),
++// OpenCode Go ({"limit":{"context","output"},"capabilities":{"reasoning":{"effort":[...]}}})
++// and Anthropic ({"capabilities":{"effort":{"supported":true,"low":{"supported":true},...}}}).
 +type catalogLimit struct {
 +	Context *int `json:"context"`
 +	Output  *int `json:"output"`
@@ -565,6 +545,25 @@ index 0000000..927050a
 +	Reasoning *struct {
 +		Effort []string `json:"effort"`
 +	} `json:"reasoning"`
++	Effort json.RawMessage `json:"effort"`
++}
++
++// anthropicEfforts lists the levels an Anthropic capabilities.effort block marks supported.
++func anthropicEfforts(raw []byte) []string {
++	effort := DecodeOptional[map[string]json.RawMessage](raw)
++	if effort == nil || string((*effort)["supported"]) != "true" {
++		return nil
++	}
++	var efforts []string
++	for _, level := range reasoningEffortOrder {
++		flag := DecodeOptional[struct {
++			Supported bool `json:"supported"`
++		}]((*effort)[level])
++		if flag != nil && flag.Supported {
++			efforts = append(efforts, level)
++		}
++	}
++	return efforts
 +}
 +
 +// ApplyCatalogMetadata fills the context size, output limit and reasoning efforts a model
@@ -592,6 +591,9 @@ index 0000000..927050a
 +		}
 +		if len(efforts) == 0 && caps.Reasoning != nil {
 +			efforts = caps.Reasoning.Effort
++		}
++		if len(efforts) == 0 {
++			efforts = anthropicEfforts(caps.Effort)
 +		}
 +	}
 +	if entry.ContextLength == nil {
