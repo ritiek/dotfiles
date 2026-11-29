@@ -373,6 +373,11 @@ in
       # ProcSubset=pid hides it, and MPP then refuses hevc_rkmpp ("unable to
       # create enc h265 for soc unknown") while h264_rkmpp still works.
       jellyfin.serviceConfig.ProcSubset = lib.mkForce "all";
+      # Jellyfin probes with -probesize 1G. On broadcast .ts recordings
+      # (EPG/ARIB/data streams) ffprobe then buffers hundreds of MB hunting
+      # for stream parameters, and this 2GB board thrashes in zram until it
+      # stops answering. 50M still finds every stream in those files.
+      jellyfin.environment.JELLYFIN_FFmpeg__probesize = "50M";
     };
 
   # Auto-stop everything if EVERYTHING_ELSE is unplugged without running
