@@ -8,6 +8,23 @@ let
   webUIPort = 3456;
   # Profiles (team members' Claude logins, ./members.nix), settings and plugins.
   configDir = "${homelabMediaPath}/services/meridian/config";
+  # OpenCode through Bifrost reaches Meridian's OpenAI endpoint, which tags every
+  # request adapter "openai", and the opencode-scrub plugin only runs on the
+  # "opencode" and "passthrough" ones. Unscrubbed, OpenCode's system prompt gets
+  # every request refused as Extra Usage. Its passthrough markers aren't in
+  # OpenCode 2's prompt, hence the plain brand check.
+  scrubOnOpenAI = pkgs.writeText "opencode-scrub-openai.js" ''
+    import { scrubOpencodeFingerprints } from "/home/claude/.config/meridian/node_modules/@rynfar/meridian-plugin-opencode-scrub/dist/index.js";
+
+    export default {
+      name: "opencode-scrub-openai",
+      adapters: ["openai"],
+      onRequest(ctx) {
+        if (!ctx.systemContext || !/\bOpenCode\b/.test(ctx.systemContext)) return ctx;
+        return { ...ctx, systemContext: scrubOpencodeFingerprints(ctx.systemContext) };
+      },
+    };
+  '';
 in
 {
   systemd.tmpfiles.rules = [ "d ${configDir} 0750 1000 1000 -" ];
@@ -40,6 +57,7 @@ in
     volumes = [
       "/home/ritiek/.claude:/home/claude/.claude:rw"
       "${configDir}:/home/claude/.config/meridian:rw"
+      "${scrubOnOpenAI}:/home/claude/.config/meridian/plugins/opencode-scrub-openai.js:ro"
     ];
     ports = [
       "${toString webUIPort}:3456/tcp"
