@@ -1,0 +1,21 @@
+#!/bin/sh /etc/rc.common
+# P5: boot-time opportunistic ONT bridge upgrade + State B watchdog.
+# The logic lives in /usr/sbin/switchwrt-ont-uplink; this only starts it after
+# the network is up.  It returns immediately -- the helper backgrounds itself
+# through nohup and takes minutes when it does upgrade.
+START=95
+
+start() {
+	[ -x /usr/sbin/switchwrt-ont-uplink ] || {
+		# files/ lands mode 644; uci-defaults/95-ont-uplink fixes this on
+		# first boot, but a hand-copied image may need the sh fallback.
+		sh /usr/sbin/switchwrt-ont-uplink >/dev/null 2>&1 &
+		return 0
+	}
+	/usr/sbin/switchwrt-ont-uplink >/dev/null 2>&1 &
+}
+
+stop() {
+	[ -f /var/run/ont-uplink.pid ] &&
+		kill "$(cat /var/run/ont-uplink.pid)" 2>/dev/null
+}

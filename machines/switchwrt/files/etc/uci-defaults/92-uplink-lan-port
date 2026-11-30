@@ -1,0 +1,24 @@
+#!/bin/sh
+# The ONT is the house router (State A): its LAN ports and both radios are the
+# house L2 192.168.2.0/24, and this board's eth1 is plugged into that same L2.
+# See research-root/evidence/dynamic-uplink-P2-2026-11-30.md in the
+# decrypt-XC220-G3 project.
+#
+# eth1 must therefore NOT be a br-lan member.  br-lan is 192.168.3.0/24 with
+# its own DHCP server, so leaving it on the house wire would race the ONT's
+# DHCP (and serve a gateway nobody can route through).  91-swap-lan-wan-ports
+# put eth1 in br-lan for the portable-router role; this clears it and leaves
+# br-lan as the 5 GHz AP only.
+#
+# To use eth1 as a wired LAN port again (portable-router use, or moving the
+# house behind this box), plug downstream devices into it and re-add it:
+#   uci set network.@device[0].ports='eth1'; uci commit network; reload_config
+for d in $(uci show network | sed -n "s/^network\.\(@device\[[0-9]*\]\)\.name='br-lan'$/\1/p"); do
+	uci set network.$d.ports=''
+done
+# The house L2 has no IPv6 upstream (the ONT's PPPoE WAN is IPv4-only), so
+# wan6 stays present but inert.
+uci set network.wan6.proto='none'
+uci commit network
+
+exit 0

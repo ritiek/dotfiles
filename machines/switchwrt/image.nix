@@ -47,7 +47,13 @@
 {
   inputs,
   pkgs,
+  # Uplink profile: "dhcp" (the ONT routes; today's default) or "pppoe" (the
+  # ONT is a dumb L2 conduit and this box dials the ISP itself).  The pppoe
+  # profile only adds files-pppoe/99-uplink-pppoe to the image; see its
+  # header for the ONT-side requirements.
+  uplinkMode ? "dhcp",
 }:
+assert builtins.elem uplinkMode [ "dhcp" "pppoe" ];
 let
   # Vendored LuCI app for the netbird client (looong-cat/luci-app-netbird;
   # not in any official feed, targets apk-era OpenWrt).  Pinned by rev and
@@ -371,6 +377,28 @@ let
   };
 in
 let
+  # "dhcp" ships files/ plus the State B UCI block as a runtime helper (the P5
+  # upgrade script applies it from /usr/sbin).  "pppoe" also gets it as the
+  # first-boot script.  Folded into the tree here rather than listed in
+  # `patches`, so it only re-runs the cheap mkImage stage.
+  imageFiles =
+    if uplinkMode == "dhcp" then
+      pkgs.runCommandLocal "switchwrt-files-dhcp" { } ''
+        mkdir -p $out
+        cp -a ${./files}/. $out/
+        install -Dm755 ${./files-pppoe/99-uplink-pppoe} \
+          $out/usr/sbin/switchwrt-uplink-pppoe
+      ''
+    else
+      pkgs.runCommandLocal "switchwrt-files-pppoe" { } ''
+        mkdir -p $out
+        cp -a ${./files}/. $out/
+        install -Dm755 ${./files-pppoe/99-uplink-pppoe} \
+          $out/etc/uci-defaults/99-uplink-pppoe
+        install -Dm755 ${./files-pppoe/99-uplink-pppoe} \
+          $out/usr/sbin/switchwrt-uplink-pppoe
+      '';
+
   imageDrv = openwrt.mkImage {
     # Package set for the ImageBuilder assembly (`make image PACKAGES=...`).
     # `config.seed` above compiles these during the full build, but the
@@ -459,7 +487,7 @@ let
     ];
     # Shipped verbatim; the modes are fixed up in the ImageBuilder instead --
     # see the `chmod -R u+w files/` injection in the override below.
-    files = ./files;
+    files = imageFiles;
   };
 in
 # Three tweaks to ayles' mkImage; the build itself is now unmodified.

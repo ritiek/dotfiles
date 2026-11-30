@@ -15,6 +15,8 @@
 #
 # Only network.* device names change; every other script here uses logical
 # interface names (lan, wan, br-lan), so firewall, mwan3 and friends follow.
+# (The ONT-uplink deployment clears the br-lan port again in
+# 92-uplink-lan-port -- eth1 sits on the ONT's house L2 there, not downstream.)
 for s in $(uci -q show network | sed -n "s/^network\.\(@device\[[0-9]*\]\)\.name='br-lan'$/\1/p"); do
 	uci set "network.$s.ports=eth1"
 done

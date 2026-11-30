@@ -368,7 +368,15 @@
           # OpenWrt SD-card image for switchwrt (Radxa Cubie A5E, 1 GB).
           # Builds OpenWrt from source natively; see
           # machines/switchwrt/image.nix for details.
-          switchwrt-sd = import ./machines/switchwrt/image.nix { inherit inputs pkgs; };
+          #
+          # uplinkMode = "dhcp" is the current topology (the ONT routes and
+          # this box is a DHCP client on 192.168.2.0/24).  Flip it to "pppoe"
+          # for ONT bridge mode: the ONT becomes a dumb L2 conduit and this
+          # box dials the ISP (cloned WAN MAC) and routes the ONT's LAN.
+          switchwrt-sd = import ./machines/switchwrt/image.nix {
+            inherit inputs pkgs;
+            uplinkMode = "dhcp"; # "pppoe" = ONT bridge mode
+          };
         }
       )
     );

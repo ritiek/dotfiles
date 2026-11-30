@@ -15,6 +15,13 @@
 # Run this after every reflash. It is idempotent, so re-running to rotate a
 # single secret is fine.
 #
+# Optional pppoe.username / pppoe.password feed the ONT bridge-mode image
+# (machines/switchwrt/image.nix, uplinkMode = "pppoe"); without them a normal
+# deploy is unaffected.
+#
+# Optional ont.cli_password / ont.sys_payload enable the P5 boot-time dynamic
+# uplink upgrade (switchwrt-ont-uplink).  Without both it stays in State A.
+#
 # Usage:
 #   ./machines/switchwrt/deploy-secrets.sh [user@host]
 #
@@ -42,13 +49,19 @@ if [ ! -f "$SECRETS" ]; then
 	exit 1
 fi
 
-# Keys in secrets.yaml are flat top-level names containing literal dots, not
-# nested maps, so extraction is single-level: '["tailscale.authkey"]'.
-sops_get() {
-	nix run nixpkgs#sops -- decrypt "$SECRETS" --extract "[\"$1\"]"
+command -v jq >/dev/null 2>&1 || {
+	echo "error: jq is required to split the decrypted document" >&2
+	exit 1
 }
 
+# Keys in secrets.yaml are flat top-level names containing literal dots, not
+# nested maps.  Decrypt once into memory (one YubiKey touch) and extract with
+# jq, rather than asking sops to decrypt the file again for every key.
 echo "Decrypting $SECRETS (this may prompt for a YubiKey touch)..."
+decrypted="$(nix run nixpkgs#sops -- decrypt --output-type json "$SECRETS")"
+sops_get() {
+	printf '%s' "$decrypted" | jq -r --arg key "$1" '.[$key] // empty'
+}
 
 # Command substitution strips trailing newlines, which is what we want: the
 # stored values are bare tokens and the device writes them back without a
@@ -57,6 +70,38 @@ tailscale_authkey="$(sops_get 'tailscale.authkey')"
 netbird_setupkey="$(sops_get 'netbird.setupkey')"
 wifi_ap_psk="$(sops_get 'wifi.ap_psk')"
 root_password_hash="$(sops_get 'root.password_hash')"
+# Optional: only the ONT bridge-mode image uses these (network.wan is
+# proto=pppoe there).  Absent keys must not break a normal deploy, so tolerate
+# the lookup failing and send them only when present.
+pppoe_username="$(sops_get 'pppoe.username' 2>/dev/null || true)"
+pppoe_password="$(sops_get 'pppoe.password' 2>/dev/null || true)"
+# Optional: the P5 dynamic uplink needs both to open the ONT root shell.
+ont_cli_password="$(sops_get 'ont.cli_password' 2>/dev/null || true)"
+ont_sys_payload="$(sops_get 'ont.sys_payload' 2>/dev/null || true)"
+
+if [ -n "$pppoe_username" ] || [ -n "$pppoe_password" ]; then
+	if [ -z "$pppoe_username" ] || [ -z "$pppoe_password" ]; then
+		echo "error: pppoe.username and pppoe.password must be set together" >&2
+		exit 1
+	fi
+fi
+
+if [ -n "$ont_cli_password" ] || [ -n "$ont_sys_payload" ]; then
+	if [ -z "$ont_cli_password" ] || [ -z "$ont_sys_payload" ]; then
+		echo "error: ont.cli_password and ont.sys_payload must be set together" >&2
+		exit 1
+	fi
+fi
+
+for name in pppoe_username pppoe_password ont_cli_password ont_sys_payload; do
+	value="${!name}"
+	if [ -n "$value" ]; then
+		if [ "$value" != "${value%%$'\n'*}" ]; then
+			echo "error: $name contains a newline, which the key=value payload cannot carry" >&2
+			exit 1
+		fi
+	fi
+done
 
 # The wire protocol is one key=value per line, so a value containing a newline
 # would silently corrupt the payload. None of ours should.
@@ -90,11 +135,15 @@ echo "Sending to $TARGET..."
 
 # One ssh invocation, one payload, straight into the helper's stdin. The
 # values never appear in argv on either side.
-printf 'tailscale_authkey=%s\nnetbird_setupkey=%s\nwifi_ap_psk=%s\nroot_password_hash=%s\n' \
+printf 'tailscale_authkey=%s\nnetbird_setupkey=%s\nwifi_ap_psk=%s\nroot_password_hash=%s\npppoe_username=%s\npppoe_password=%s\nont_cli_password=%s\nont_sys_payload=%s\n' \
 	"$tailscale_authkey" \
 	"$netbird_setupkey" \
 	"$wifi_ap_psk" \
-	"$root_password_hash" |
+	"$root_password_hash" \
+	"$pppoe_username" \
+	"$pppoe_password" \
+	"$ont_cli_password" \
+	"$ont_sys_payload" |
 	ssh "$TARGET" switchwrt-apply-secrets
 
 cat <<'EOF'

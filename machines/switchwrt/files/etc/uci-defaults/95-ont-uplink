@@ -1,0 +1,9 @@
+#!/bin/sh
+# files/ is installed mode 644, and the P5 helper is executed by the init
+# script.  Restore the exec bit and enable the S95 service.  Runs from
+# /etc/init.d/boot (START=10), well before S95.
+
+chmod +x /etc/init.d/ont-uplink /usr/sbin/switchwrt-ont-uplink
+/etc/init.d/ont-uplink enable
+
+exit 0

@@ -1,0 +1,519 @@
+#!/bin/sh
+# P5: opportunistic boot-time upgrade of the ONT from State A (ONT routes) to
+# State B (ONT bridges; this box dials PPPoE), with verification, rollback and
+# a watchdog.  See research-root/DYNAMIC-UPLINK.md in the decrypt-XC220-G3
+# project and its P3 evidence file for the recipe this wraps.
+#
+# State A is the safe default: the ONT routes PPPoE and serves DHCP, this box
+# is a DHCP client.  State B is the optimisation: the ONT's nas1_0 is re-MACed
+# to ...:AB and enslaved in br0 (which is what keeps its ppp0 down), ebtables
+# isolates it, rai0 is dropped and the ONT dhcpd is killed; this box then
+# dials PPPoE from ...:AA and serves the house on eth1.
+#
+# The ONT half needs its root shell (telnet :1023), which only opens while the
+# ONT has been up for < 601 s and only on firmware 1.4.0.  This script therefore
+# never forces an ONT reboot to trigger the upgrade: it spawns the shell if the
+# window happens to be open and otherwise stays in A.
+#
+# The ONT CLI password and the static sys payload are not baked into the
+# image.  switchwrt-apply-secrets (fed by machines/switchwrt/deploy-secrets.sh)
+# writes them to /etc/switchwrt/ont-cli-password and
+# /etc/switchwrt/ont-sys-payload.  Without both, this script stays in A and
+# only runs the B watchdog.
+#
+# Invoked at boot by /etc/init.d/ont-uplink.  Also safe to run by hand:
+#   ssh root@192.168.2.6 /usr/sbin/switchwrt-ont-uplink
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+ONT=192.168.2.1
+ONT_MAC=3C:52:A1:27:4D:AB   # nas1_0 in B; frees ...:AA for this box
+ISP_MAC=3C:52:A1:27:4D:AA   # nas1_0 (and rai0) in A
+WAN_IF=pppoe-wan
+HOUSE_IF=eth1
+SECRET_DIR=/etc/switchwrt
+PIDFILE=/var/run/ont-uplink.pid
+# Only a B state created by this script is dynamic.  The static "pppoe" image
+# also runs proto=pppoe, but its ONT is a permanent bridge and must never be
+# rolled back to DHCP, so the marker distinguishes the two.
+MARKER=/etc/switchwrt/dynamic-b
+LOG_TAG=ont-uplink
+
+log() { logger -t "$LOG_TAG" "$*"; }
+
+cleanup() { rm -f "$PIDFILE"; }
+trap cleanup EXIT INT TERM
+
+# One instance only: the watchdog lives here, so a second boot-time start (or
+# a manual run) must not fight the first.
+if [ -f "$PIDFILE" ]; then
+	pid=$(cat "$PIDFILE" 2>/dev/null)
+	[ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && exit 0
+fi
+echo $$ > "$PIDFILE"
+
+ONT_CLI_PASSWORD=$(cat "$SECRET_DIR/ont-cli-password" 2>/dev/null)
+ONT_SYS_PAYLOAD=$(cat "$SECRET_DIR/ont-sys-payload" 2>/dev/null)
+
+# --- cheap helpers --------------------------------------------------------
+
+# busybox nc here has no -w; timeout closes the read side after a fixed bound.
+# An accepted connection returns 0, a refused one non-zero.
+port_open() {
+	timeout 2 nc "$ONT" "$1" </dev/null >/dev/null 2>&1
+}
+
+# wait_for_ont <iterations, 2 s each>
+wait_for_ont() {
+	local i=0
+	while [ "$i" -lt "$1" ]; do
+		ping -c 1 -W 1 "$ONT" >/dev/null 2>&1 && return 0
+		sleep 2
+		i=$((i + 1))
+	done
+	return 1
+}
+
+# wait_pppoe <iterations, 2 s each>: true once the interface has an IPv4 address.
+wait_pppoe() {
+	local i=0
+	while [ "$i" -lt "$1" ]; do
+		ip -4 addr show dev "$WAN_IF" 2>/dev/null | grep -q 'inet ' && return 0
+		sleep 2
+		i=$((i + 1))
+	done
+	return 1
+}
+
+# Run commands on the ONT's unauthenticated root shell.  Every call gets a
+# fresh shell; output is whatever busybox sh writes back.
+ont_sh() {
+	{
+		sleep 1
+		printf '%s\n' "$@"
+		sleep 2
+	} | timeout 15 nc "$ONT" 1023 2>/dev/null
+}
+
+# Ask the ONT CLI (telnet :23) for the root shell.  One password per fresh cli
+# process; the sys payload is the static first-command DES blob from
+# evidence/root-shell-1023.md.
+ont_cli_spawn() {
+	{
+		sleep 1
+		printf '%s\r\n' "$ONT_CLI_PASSWORD"
+		sleep 1
+		printf 'sys %s\r\n' "$ONT_SYS_PAYLOAD"
+		sleep 2
+	} | timeout 10 nc "$ONT" 23 >/dev/null 2>&1
+}
+
+ont_get_shell() {
+	local attempt=0 i
+
+	port_open 1023 && return 0
+
+	# A freshly booted ONT may answer ping before telnetd/the CLI is ready,
+	# so retry the spawn while the 601 s window is still open.
+	while [ "$attempt" -lt 3 ]; do
+		attempt=$((attempt + 1))
+		if port_open 23; then
+			log "ONT: opening root shell (attempt $attempt)"
+			ont_cli_spawn
+			i=0
+			while [ "$i" -lt 8 ]; do
+				sleep 1
+				port_open 1023 && return 0
+				i=$((i + 1))
+			done
+		fi
+		sleep 5
+	done
+	return 1
+}
+
+# --- ONT half -------------------------------------------------------------
+
+# Append after the existing FORWARD jumps.  The State-A chains do not match
+# nas1_0 (they only know ra+/eth+/rai+), so these rules are reached.
+ont_ebtables_add() {
+	{
+		sleep 1
+		cat <<'EOF'
+ebtables -D FORWARD -i nas1_0 -o eth0.3 -j ACCEPT 2>/dev/null
+ebtables -A FORWARD -i nas1_0 -o eth0.3 -j ACCEPT
+ebtables -D FORWARD -i eth0.3 -o nas1_0 -j ACCEPT 2>/dev/null
+ebtables -A FORWARD -i eth0.3 -o nas1_0 -j ACCEPT
+ebtables -D FORWARD -i nas1_0_+ -o eth0.3 -j ACCEPT 2>/dev/null
+ebtables -A FORWARD -i nas1_0_+ -o eth0.3 -j ACCEPT
+ebtables -D FORWARD -i eth0.3 -o nas1_0_+ -j ACCEPT 2>/dev/null
+ebtables -A FORWARD -i eth0.3 -o nas1_0_+ -j ACCEPT
+ebtables -D FORWARD -i nas1_0 -j DROP 2>/dev/null
+ebtables -A FORWARD -i nas1_0 -j DROP
+ebtables -D FORWARD -o nas1_0 -j DROP 2>/dev/null
+ebtables -A FORWARD -o nas1_0 -j DROP
+ebtables -D FORWARD -i nas1_0_+ -j DROP 2>/dev/null
+ebtables -A FORWARD -i nas1_0_+ -j DROP
+ebtables -D FORWARD -o nas1_0_+ -j DROP 2>/dev/null
+ebtables -A FORWARD -o nas1_0_+ -j DROP
+EOF
+		sleep 2
+	} | timeout 20 nc "$ONT" 1023 2>/dev/null
+}
+
+ont_ebtables_del() {
+	{
+		sleep 1
+		cat <<'EOF'
+ebtables -D FORWARD -i nas1_0 -o eth0.3 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i eth0.3 -o nas1_0 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i nas1_0_+ -o eth0.3 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i eth0.3 -o nas1_0_+ -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i nas1_0 -j DROP 2>/dev/null
+ebtables -D FORWARD -o nas1_0 -j DROP 2>/dev/null
+ebtables -D FORWARD -i nas1_0_+ -j DROP 2>/dev/null
+ebtables -D FORWARD -o nas1_0_+ -j DROP 2>/dev/null
+EOF
+		sleep 2
+	} | timeout 20 nc "$ONT" 1023 2>/dev/null
+}
+
+# Apply the runtime-only ONT changes.  Idempotent: re-running is safe and is
+# how a lone switchwrt reboot recovers B while the ONT is still bridged.
+ont_upgrade() {
+	local out
+
+	log "ONT: re-MAC nas1_0 to $ONT_MAC"
+	ont_sh 'ifconfig nas1_0 down' \
+		"ifconfig nas1_0 hw ether $ONT_MAC" \
+		'ifconfig nas1_0 up' >/dev/null
+	out=$(ont_sh 'ifconfig nas1_0')
+	echo "$out" | grep -qi "HWaddr $ONT_MAC" || {
+		log "ONT: MAC change did not take"
+		return 1
+	}
+
+	log "ONT: enslaving nas1_0 into br0"
+	ont_sh 'brctl addif br0 nas1_0 2>/dev/null; true' >/dev/null
+	out=$(ont_sh 'brctl show br0')
+	echo "$out" | grep -qw nas1_0 || {
+		log "ONT: nas1_0 is not in br0"
+		return 1
+	}
+
+	log "ONT: installing ebtables isolation"
+	ont_ebtables_add >/dev/null
+	out=$(ont_sh 'ebtables -L FORWARD')
+	[ "$(echo "$out" | grep -c nas1_0)" -ge 8 ] || {
+		log "ONT: ebtables isolation incomplete"
+		return 1
+	}
+
+	log "ONT: dropping rai0 from br0"
+	ont_sh 'brctl delif br0 rai0 2>/dev/null' \
+		'ifconfig rai0 down 2>/dev/null' >/dev/null
+	out=$(ont_sh 'brctl show br0')
+	echo "$out" | grep -qw rai0 && {
+		log "ONT: rai0 is still in br0"
+		return 1
+	}
+
+	log "ONT: stopping dhcpd"
+	out=$(ont_sh 'ps')
+	out=$(echo "$out" | awk '/[d]hcpd|[u]dhcpd/{print $1; exit}')
+	[ -n "$out" ] && ont_sh "kill $out" >/dev/null
+	sleep 1
+	out=$(ont_sh 'ps')
+	echo "$out" | grep -Eq '[d]hcpd|[u]dhcpd' && {
+		log "ONT: dhcpd is still running"
+		return 1
+	}
+
+	log "ONT: checking ppp0 is gone"
+	out=$(ont_sh 'ifconfig -a')
+	echo "$out" | grep -q 'ppp0' && {
+		log "ONT: ppp0 is still present"
+		return 1
+	}
+
+	log "ONT: runtime bridge upgrade complete"
+	return 0
+}
+
+# Best-effort reverse of the ONT half.  If this works the ONT re-dials PPPoE
+# and serves DHCP again without a reboot.
+ont_undo() {
+	port_open 1023 || {
+		log "ONT: root shell closed; nothing to undo"
+		return 0
+	}
+
+	log "ONT: removing ebtables isolation"
+	ont_ebtables_del >/dev/null
+
+	log "ONT: releasing nas1_0 and restoring $ISP_MAC"
+	ont_sh 'brctl delif br0 nas1_0 2>/dev/null' \
+		'ifconfig nas1_0 down' \
+		"ifconfig nas1_0 hw ether $ISP_MAC" \
+		'ifconfig nas1_0 up' >/dev/null
+
+	log "ONT: restoring rai0"
+	ont_sh 'ifconfig rai0 up 2>/dev/null' \
+		'brctl addif br0 rai0 2>/dev/null' >/dev/null
+
+	# dhcpd does not respawn after a kill (P3); start it again.  nohup keeps
+	# it alive when the transient root shell exits.
+	log "ONT: restarting dhcpd"
+	ont_sh 'nohup dhcpd /var/tmp/dconf/udhcpd.conf >/dev/null 2>&1 &' >/dev/null
+
+	# The ONT's 5 GHz BSS does not reliably re-beacon after a runtime
+	# ifconfig up; a later ONT reboot restores it.  Internet, DHCP and the
+	# 2.4 GHz AP are already back, so this is a cosmetic gap, not darkness.
+	log "ONT: undo complete (5 GHz may need an ONT reboot to re-beacon)"
+}
+
+# --- switchwrt half -------------------------------------------------------
+
+creds_ok() {
+	[ -n "$(uci -q get network.wan.username)" ] &&
+		[ -n "$(uci -q get network.wan.password)" ]
+}
+
+# reload_config removes the address this process's ssh session would be on,
+# and netifd needs to settle before ifup, so run both detached.
+apply_reload() {
+	( reload_config; sleep 3; ifup "$@" ) >/dev/null 2>&1 &
+}
+
+# The authoritative B UCI block, installed as /usr/sbin/switchwrt-uplink-pppoe
+# from files-pppoe/99-uplink-pppoe.
+apply_b() {
+	creds_ok || {
+		log "switchwrt: PPPoE credentials missing; deploy secrets first"
+		return 1
+	}
+
+	log "switchwrt: applying State B (PPPoE + house)"
+	sh /usr/sbin/switchwrt-uplink-pppoe || {
+		log "switchwrt: State B UCI block failed"
+		return 1
+	}
+
+	# Dynamic B is a boot-time optimisation, not a permanent deployment.  A
+	# short house lease means clients that got .250 as their gateway re-lease
+	# quickly after a rollback to A (otherwise they would keep a dead gateway
+	# for the static 12 h).
+	uci set dhcp.house.leasetime='5m'
+	uci commit dhcp
+
+	apply_reload wan house
+	return 0
+}
+
+verify_b() {
+	local ok=0
+	local i=0
+
+	# reload_config/ifup return before eth1 is necessarily addressed; give it
+	# a few seconds before calling it a failure.
+	while [ "$i" -lt 10 ]; do
+		ip -4 addr show dev "$HOUSE_IF" 2>/dev/null | grep -q '192.168.2.250' && break
+		sleep 1
+		i=$((i + 1))
+	done
+
+	ip -4 addr show dev "$WAN_IF" 2>/dev/null | grep -q 'inet ' || {
+		log "verify: no IPv4 address on $WAN_IF"; ok=1
+	}
+	ping -I "$WAN_IF" -c 3 -W 2 1.1.1.1 >/dev/null 2>&1 || {
+		log "verify: ping via $WAN_IF failed"; ok=1
+	}
+	ip -4 addr show dev "$HOUSE_IF" 2>/dev/null | grep -q '192.168.2.250' || {
+		log "verify: $HOUSE_IF has no 192.168.2.250"; ok=1
+	}
+	netstat -lnu 2>/dev/null | grep -q ':67' || {
+		log "verify: house DHCP is not listening"; ok=1
+	}
+	iwinfo wlan0 info 2>/dev/null | grep -q 'ESSID: "switchboard-owrt"' || {
+		log "verify: 5 GHz AP is not up"; ok=1
+	}
+	ping -I "$HOUSE_IF" -c 2 -W 2 "$ONT" >/dev/null 2>&1 || {
+		log "verify: ONT $ONT is not reachable"; ok=1
+	}
+
+	return $ok
+}
+
+# State A UCI (the P2 revert).  Keep network.wan.username/password so the next
+# boot can upgrade again without another secret deployment; they are ignored
+# by proto=dhcp.
+state_a() {
+	local z
+
+	log "switchwrt: reverting to State A (DHCP)"
+	rm -f "$MARKER"
+	uci set network.wan.proto='dhcp'
+	uci -q delete network.wan.pppname
+	uci -q delete network.wan.service
+	uci -q delete network.wan.pppd_options
+	uci -q delete network.wan.keepalive
+	uci -q delete network.wan.macaddr
+	uci -q delete network.house
+	uci -q delete dhcp.house
+
+	for z in $(uci -q show firewall | sed -n 's/^firewall\.\(.*\)=zone$/\1/p'); do
+		case "$(uci -q get firewall.$z.name)" in
+		lan)
+			uci -q del_list firewall.$z.network='house'
+			;;
+		wan)
+			uci -q del_list firewall.$z.network='wan'
+			uci -q del_list firewall.$z.network='wan6'
+			uci -q delete firewall.$z.device
+			uci -q add_list firewall.$z.network='wan'
+			;;
+		esac
+	done
+
+	uci commit network
+	uci commit dhcp
+	uci commit firewall
+}
+
+rollback() {
+	local i=0
+
+	log "rolling back to State A"
+	ifdown wan >/dev/null 2>&1
+	ont_undo
+	state_a
+	apply_reload wan
+
+	# Wait for the ONT to serve DHCP again.  If the undo did not take (or the
+	# ONT is still bridged) reboot it: a plain ONT reboot is the verified
+	# return to A.
+	while [ "$i" -lt 60 ]; do
+		ip -4 addr show dev eth0 2>/dev/null | grep -q 'inet ' && break
+		sleep 2
+		i=$((i + 1))
+	done
+	if ! ip -4 addr show dev eth0 2>/dev/null | grep -q 'inet '; then
+		log "rollback: no DHCP lease from the ONT"
+		if port_open 1023; then
+			log "rollback: rebooting the ONT as a last resort"
+			ont_sh 'reboot' >/dev/null 2>&1
+		fi
+	fi
+}
+
+# In B, a lost session means either the ONT rebooted to A or the link/ISP is
+# down.  Give pppd two minutes to recover, then revert; once the ONT is back
+# this box can serve DHCP again instead of staying dark with a dead PPPoE.
+watchdog() {
+	local fails=0
+
+	log "watchdog: monitoring $WAN_IF"
+	while :; do
+		sleep 15
+		if ip -4 addr show dev "$WAN_IF" 2>/dev/null | grep -q 'inet '; then
+			fails=0
+			continue
+		fi
+		fails=$((fails + 1))
+		log "watchdog: $WAN_IF has no address ($fails/8)"
+		if [ "$fails" -ge 8 ]; then
+			log "watchdog: PPPoE lost; reverting to State A"
+			rollback
+			return 0
+		fi
+	done
+}
+
+# --- main -----------------------------------------------------------------
+
+main() {
+	local proto
+
+	proto=$(uci -q get network.wan.proto)
+
+	# A static "pppoe" image has no dynamic marker: its ONT is a permanent
+	# bridge, so the watchdog/rollback must not run there.
+	if [ "$proto" = "pppoe" ] && [ ! -f "$MARKER" ]; then
+		log "static pppoe deployment; dynamic uplink idle"
+		exit 0
+	fi
+
+	if [ -z "$ONT_CLI_PASSWORD" ] || [ -z "$ONT_SYS_PAYLOAD" ]; then
+		log "ONT CLI secrets missing; upgrade disabled"
+		# A running B still needs the watchdog even if the ONT half cannot
+		# be touched.
+		[ "$proto" = "pppoe" ] && watchdog
+		exit 0
+	fi
+
+	if [ "$proto" = "pppoe" ]; then
+		log "State B configured; waiting for $WAN_IF"
+		if wait_pppoe 60; then
+			if verify_b; then
+				log "State B healthy"
+				touch "$MARKER"
+				watchdog
+				exit 0
+			fi
+			log "State B verification failed"
+		else
+			log "$WAN_IF did not come up"
+		fi
+
+		# The ONT may have rebooted into A while this box kept its B config.
+		# Retry the runtime upgrade if the window is open; this is the
+		# "power cut" path after a previous successful upgrade.
+		if wait_for_ont 45 && ont_get_shell && ont_upgrade; then
+			apply_reload wan
+			if wait_pppoe 60 && verify_b; then
+				log "State B rebuilt"
+				touch "$MARKER"
+				watchdog
+				exit 0
+			fi
+		fi
+
+		log "State B unrecoverable"
+		rollback
+		exit 0
+	fi
+
+	# State A (the normal boot outcome): upgrade only if the ONT is reachable
+	# and its root-shell window happens to be open.
+	if ! wait_for_ont 60; then
+		log "ONT $ONT not reachable; staying in State A"
+		exit 0
+	fi
+	if ! ont_get_shell; then
+		log "ONT root-shell window closed; staying in State A"
+		exit 0
+	fi
+	if ! ont_upgrade; then
+		log "ONT upgrade failed"
+		rollback
+		exit 1
+	fi
+	if ! apply_b; then
+		log "switchwrt State B apply failed"
+		rollback
+		exit 1
+	fi
+	if wait_pppoe 60 && verify_b; then
+		touch "$MARKER"
+		log "upgraded to State B; watchdog running"
+		watchdog
+		exit 0
+	fi
+
+	log "State B verification failed"
+	rollback
+	exit 1
+}
+
+main "$@"

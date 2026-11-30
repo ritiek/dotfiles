@@ -11,6 +11,11 @@
 # own reloads at the end rather than relying on ordering relative to the
 # base system's own network bring-up, so correctness doesn't depend on
 # guessing the right START value relative to /etc/init.d/network.
+#
+# Exception: in the ONT bridge-mode image (files-pppoe/99-uplink-pppoe)
+# network.wan is proto=pppoe with the ISP's MAC pinned, because the ISP
+# MAC-binds the PPPoE account.  Randomizing it there would break auth, so
+# the wan half is skipped when proto=pppoe.  wlan1 is still randomized.
 START=10
 
 random_locally_administered_mac() {
@@ -33,6 +38,8 @@ start() {
 	uci set wireless.default_radio1.macaddr="$mac_wwan"
 	uci commit wireless
 	( wifi reload >/dev/null 2>&1 & )
+
+	[ "$(uci -q get network.wan.proto)" = "pppoe" ] && return 0
 
 	uci set network.wan.macaddr="$mac_wan"
 	uci commit network
