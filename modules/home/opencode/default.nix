@@ -37,59 +37,22 @@ let
 
   open-design-mcp = pkgs.callPackage ./open-design-mcp.nix { };
 
-  # Shared auth generator — used by both home.activation (interactive hm switch)
+  # Shared clawsiecats login — used by both home.activation (interactive hm switch)
   # and systemd --user service (boot: runs after sops-nix.service decrypts secrets).
-  # The guard at the top prevents failure at boot when systemd --user isn't running
-  # and sops-nix secrets haven't been decrypted yet.
-  opencode-auth-generator = pkgs.writeShellScript "opencode-auth-generator" (''
+  # The guard prevents failure at boot when sops-nix secrets aren't decrypted yet.
+  # OpenCode Go needs nothing here: it reads OPENCODE_API_KEY (envSecrets).
+  opencode-auth-generator = pkgs.writeShellScript "opencode-auth-generator" ''
     set -euo pipefail
 
-    AUTH_FILE="${config.home.homeDirectory}/.local/share/opencode/auth.json"
-    NIXOS_JSON=$(${pkgs.coreutils}/bin/mktemp)
-
-    # Guard: sops secrets may not be available at boot (systemd --user not running yet)
-    if [ ! -f "${config.sops.secrets."opencode_api.key".path}" ]; then
+    KEY_FILE=${config.sops.secrets."ocfree.key".path}
+    if [ ! -f "$KEY_FILE" ]; then
       echo "opencode-auth: sops secrets not yet decrypted by sops-nix, skipping"
-      rm -f "$NIXOS_JSON"
       exit 0
     fi
-
-    # Unused: only opencode-go is written below.
-    # ZAI_KEY=$(${pkgs.coreutils}/bin/cat <z_ai_api.key>)
-    OPENCODE_KEY=$(${pkgs.coreutils}/bin/cat ${config.sops.secrets."opencode_api.key".path})
-    # OPENAI_KEY=$(${pkgs.coreutils}/bin/cat <openai_api.key>)
-    # XIAOMI_KEY=$(${pkgs.coreutils}/bin/cat <xiaomi_api.key>)
-    # GH_REFRESH=$(${pkgs.coreutils}/bin/cat <github_copilot.refresh>)
-    # GH_ACCESS=$(${pkgs.coreutils}/bin/cat <github_copilot.access>)
-
-    ${pkgs.jq}/bin/jq -n \
-      --arg opencode_key "$OPENCODE_KEY" \
-      '{
-        "opencode-go": { type: "api", key: $opencode_key }
-      }' > "$NIXOS_JSON"
-
-    # ${pkgs.jq}/bin/jq -n \
-    #   --arg gh_refresh "$GH_REFRESH" \
-    #   --arg gh_access "$GH_ACCESS" \
-    #   '{
-    #     "github-copilot": { type: "oauth", refresh: $gh_refresh, access: $gh_access, expires: 0 }
-    #   }' > "$NIXOS_JSON"
-
-    if [ -f "$AUTH_FILE" ]; then
-      ${pkgs.jq}/bin/jq -s '.[0] * .[1]' "$AUTH_FILE" "$NIXOS_JSON" > "$AUTH_FILE.tmp" \
-        && mv "$AUTH_FILE.tmp" "$AUTH_FILE"
-    else
-      mkdir -p "$(${pkgs.coreutils}/bin/dirname "$AUTH_FILE")"
-      cp "$NIXOS_JSON" "$AUTH_FILE"
-    fi
-    chmod 600 "$AUTH_FILE"
-    rm -f "$NIXOS_JSON"
-  '' + lib.optionalString hasOcfreeKey ''
 
     # Register the clawsiecats provider. OpenCode reads its well-known manifest, stores
     # the key, and from then on fetches the provider (live free models) on every start.
     # Only re-run when the key changes; a failed login (e.g. offline) retries next time.
-    KEY_FILE=${config.sops.secrets."ocfree.key".path}
     MARK="${config.xdg.stateHome}/opencode/clawsiecats-key.sha256"
     SUM=$(${pkgs.coreutils}/bin/sha256sum < "$KEY_FILE" | ${pkgs.coreutils}/bin/cut -d' ' -f1)
     if [ "$(${pkgs.coreutils}/bin/cat "$MARK" 2>/dev/null || true)" != "$SUM" ]; then
@@ -105,7 +68,7 @@ let
       fi
       ${pkgs.coreutils}/bin/rm -rf "$CFG"
     fi
-  '');
+  '';
 
   # REA (github:morluto/rea). The npm tarball bundles its deps and the skill.
   rea = pkgs.fetchzip {
@@ -113,8 +76,11 @@ let
     hash = "sha256-C4iPchmp1pFVe7eCRJZoatRPHe08yp5T09DsAAjJbPk=";
   };
 
-  # Env var -> sops secret for opencode's built-in websearch providers.
-  websearchSecrets = {
+  # Env var -> sops secret, exported to opencode (and its background server) at
+  # launch. OPENCODE_API_KEY connects OpenCode Go; a saved /connect account for
+  # the same provider overrides it, so don't keep one.
+  envSecrets = {
+    OPENCODE_API_KEY = "opencode_api.key";
     EXA_API_KEY = "exa_api.key";
     FIRECRAWL_API_KEY = "firecrawl_api.key";
     PARALLEL_API_KEY = "parallel_api.key";
@@ -133,15 +99,9 @@ in
     "paperless_api.key" = {};
     "paperless_public.url" = {};
     "home_assistant.long_lived_token" = {};
-    "opencode_api.key" = {};
-    # Unused; only referenced by commented-out code in opencode-auth-generator.
-    # "openai_api.key" = {};
-    # "xiaomi_api.key" = {};
-    # "github_copilot.refresh" = {};
-    # "github_copilot.access" = {};
     "searx.url" = {};
     "lightpanda_cdp.token" = {};
-  } // lib.mapAttrs' (_: s: lib.nameValuePair s {}) websearchSecrets;
+  } // lib.mapAttrs' (_: s: lib.nameValuePair s {}) envSecrets;
 
   home.packages = [
     pkgs.uv
@@ -179,13 +139,13 @@ in
       name = "opencode-${oc2.version}";
       paths = [ oc2 ];
       nativeBuildInputs = [ pkgs.makeWrapper ];
-      # Websearch providers only read their keys from env vars; export them
-      # from the sops files at launch (skipped if not yet decrypted).
+      # Export envSecrets from the sops files at launch (skipped if not yet
+      # decrypted).
       postBuild = ''
         rm $out/bin/opencode2
         makeWrapper ${oc2}/bin/opencode2 $out/bin/opencode2 ${lib.concatStringsSep " " (lib.mapAttrsToList (var: s:
           "--run ${lib.escapeShellArg "[ -r ${config.sops.secrets.${s}.path} ] && export ${var}=$(cat ${config.sops.secrets.${s}.path})"}"
-        ) websearchSecrets)}
+        ) envSecrets)}
         ln -s opencode2 $out/bin/opencode
       '';
       meta.mainProgram = "opencode";
@@ -843,15 +803,18 @@ in
     }
   ];
 
-  home.activation.opencode-auth = lib.hm.dag.entryAfter ["writeBoundary" "sops-nix"] ''
+  home.activation.opencode-auth = lib.mkIf hasOcfreeKey (lib.hm.dag.entryAfter ["writeBoundary" "sops-nix"] ''
     ${opencode-auth-generator}
-  '';
+  '');
 
-  systemd.user.services = {
+  systemd.user.services = lib.mkIf hasOcfreeKey {
     opencode-auth = {
       Unit = {
         Description = "OpenCode auth setup (after sops-nix decrypts secrets)";
         After = [ "sops-nix.service" ];
+        # A switch restarts sops-nix on its own; without PartOf this unit can read the
+        # previous secret while sops-nix is still writing the new one.
+        PartOf = [ "sops-nix.service" ];
       };
       Service = {
         Type = "oneshot";
