@@ -120,6 +120,22 @@ in
           -e 's/^export function isLocalSameOrigin(.*{$/&\n    if (env.OD_ALLOWED_ORIGINS?.trim() === "*") return true;/' \
           origin-validation.js \
        && test "$(grep -c 'OD_ALLOWED_ORIGINS?.trim() === "\*"' origin-validation.js)" = 3
+      # This is served over plain http on the tailnet, i.e. not a secure
+      # context, where browsers do not define crypto.randomUUID. The
+      # onboarding invite step calls it unguarded and the app dies during
+      # hydration, so shim it as the first thing in <head>, ahead of every
+      # (async) app chunk element the parser reaches.
+      RUN grep -q 'crypto.randomUUID=' /app/apps/web/out/index.html \
+       || sed -i 's#<head>#<head><script>if(!globalThis.crypto||!crypto.randomUUID)crypto.randomUUID=function(){var b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]%16+64;b[8]=b[8]%64+128;var h="";for(var i=0;i<16;i++)h+=(i==4||i==6||i==8||i==10?"-":"")+("0"+b[i].toString(16)).slice(-2);return h};</script>#' /app/apps/web/out/index.html; \
+       grep -q 'crypto.randomUUID=' /app/apps/web/out/index.html
+      # This instance is used for browsing projects only; AI runs over the MCP
+      # daemon instead. With agentId "amr" and no cloud account every route is
+      # bounced to /onboarding (which is a cloud sign-in wall), so drop those
+      # forced redirects. Anchored on the argument string, not the minified
+      # callee name, and the build fails if the pattern ever disappears.
+      RUN cd /app/apps/web/out/_next/static/chunks \
+       && sed -i -E 's/[A-Za-z_$][A-Za-z0-9_$]*\(\{kind:"home",view:"onboarding"\},\{replace:!0\}\)/void 0/g' *.js \
+       && ! grep -q 'view:"onboarding"},{replace:!0}' *.js
       USER open-design
       EOF
     '';
