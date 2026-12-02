@@ -210,6 +210,14 @@ in
 
   xdg.configFile."noctalia/config.toml" = lib.mkIf noctalia { source = noctalia-config; };
 
+  # xdph (the ScreenCast backend here) hides the pointer unless asked, and
+  # Chromium never asks for a mode. 2 = embed the cursor in the captured frames.
+  xdg.configFile."hypr/xdph.conf".text = ''
+    screencopy {
+        cursor_mode = 2
+    }
+  '';
+
   xdg.configFile."niri/config.kdl".text = ''
 // Niri configuration equivalent to Hyprland setup
 
