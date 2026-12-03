@@ -3,10 +3,11 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { serve, type Egress } from "./ocfree";
 
-type Mode = "ok" | "quota" | "broken" | "hang" | "die" | "blocked" | "bad" | "flaky";
+type Mode = "ok" | "chat" | "quota" | "broken" | "hang" | "die" | "blocked" | "bad" | "flaky";
 const mode: Record<string, Mode> = {};
 const hits: Record<string, number> = {};
 const seen: Record<string, string | null> = {}; // authorization header each fake received
+const ua: Record<string, string | null> = {}; // user-agent each fake received
 const cf = { "cf-ray": "test" };
 // Upstream /models: one free model, one paid.
 const catalog = [
@@ -23,8 +24,10 @@ function fake(name: string, hostname = "127.0.0.1") {
       if (new URL(req.url).pathname.endsWith("/models")) return Response.json({ object: "list", data: catalog }, { headers: cf });
       hits[name] = (hits[name] ?? 0) + 1;
       seen[name] = req.headers.get("authorization");
+      ua[name] = req.headers.get("user-agent");
       switch (mode[name]) {
         case "ok": return new Response(`data: ${name}\n\n`, { headers: { ...cf, "content-type": "text/event-stream" } });
+        case "chat": return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: name }, finish_reason: "stop" }] })}\n\n`, { headers: cf });
         case "quota": return Response.json({ error: { message: "Free usage limit reached" } }, { status: 429, headers: { ...cf, "retry-after": name === "b" ? "3600" : "9999" } });
         case "broken": return new Response("proxy error", { status: 502 }); // no cf-ray: the proxy itself failed
         case "hang": return new Promise<Response>(() => {});
@@ -52,7 +55,7 @@ function mw(egresses: Egress[], upstream = "http://192.0.2.1:9", headerTimeout =
   const s = serve({ key: "k", egresses, upstream, port: 0, hostname: "127.0.0.1", headerTimeout, connectTimeout: 200, quotaCooldown: 200, deadBackoff: [5_000, 10_000], log: () => {} });
   servers.push(s);
   const post = (headers: Record<string, string> = { "x-ocfree-key": "k", authorization: "Bearer public" }) =>
-    fetch(`${s.url}opencode/chat/completions`, { method: "POST", headers, body: JSON.stringify({ model: "m" }) });
+    fetch(`${s.url}opencode/chat/completions`, { method: "POST", headers: { "x-opencode-session": "ses_t", ...headers }, body: JSON.stringify({ model: "m" }) });
   return Object.assign(post, { origin: s.url.origin });
 }
 
@@ -166,4 +169,18 @@ test("a wrong key is refused, and the key never reaches the gateway", async () =
   expect(hits.a).toBeUndefined();
   expect((await post({ authorization: "Bearer k" })).status).toBe(200);
   expect(seen.a).toBe("Bearer public");
+});
+
+test("OpenCode through Bifrost gets the CLI user-agent back; other clients get the CLI's request shape", async () => {
+  mode.a = "chat";
+  const post = mw([via("a")]);
+  await post({ authorization: "Bearer k", "user-agent": "bifrost" });
+  expect(ua.a).toStartWith("opencode/");
+  // No x-opencode-session (Hermes, curl): replayed by the hermes shim, which answers in OpenAI's shape.
+  const r = await fetch(`${post.origin}/opencode/chat/completions`, {
+    method: "POST", headers: { authorization: "Bearer k" },
+    body: JSON.stringify({ model: "m", messages: [{ role: "user", content: "hi" }] }),
+  });
+  expect(((await r.json()) as any).choices[0].message.content).toBe("a");
+  expect(ua.a).toStartWith("opencode/");
 });

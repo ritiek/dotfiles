@@ -12,7 +12,7 @@
 //   /status                which egress each model uses, and which ones are cooling down or failing.
 // Everything except the well-known manifest needs the key.
 import { createHash, timingSafeEqual } from "node:crypto";
-import { hermes } from "./hermes";
+import { CLI_UA, hermes } from "./hermes";
 
 export type Egress = { name: string; proxy?: string; family: 4 | 6 };
 export type Upstream = { url: string; method: string; headers: Headers; body?: Blob };
@@ -317,6 +317,8 @@ export function serve(o: Options) {
       if (!url.pathname.startsWith("/opencode/")) return new Response("not found", { status: 404 });
 
       const rest = url.pathname.slice("/opencode".length);
+      // Not OpenCode (Hermes or curl through Bifrost): replay it in the CLI's shape, as /v1 does.
+      if (!req.headers.has("x-opencode-session") && rest === "/chat/completions") return hermes(req, url, relay, upstream);
       // Most free models speak OpenAI's API; the Anthropic-format ones post to /messages.
       const target = `${upstream}/inference/${rest.startsWith("/messages") ? "anthropic" : "openai"}/v1${rest}${url.search}`;
       const buf = req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer();
@@ -328,6 +330,8 @@ export function serve(o: Options) {
       for (const h of HOP) headers.delete(h);
       // Without x-ocfree-key the bearer token was the key: never forward it upstream.
       if (!req.headers.has("x-ocfree-key")) headers.set("authorization", "Bearer public");
+      // OpenCode through Bifrost arrives with Bifrost's user-agent.
+      if (!headers.get("user-agent")?.startsWith("opencode/")) headers.set("user-agent", CLI_UA);
       const body = buf && new Blob([buf]);
       return relay(model, () => ({ url: target, method: req.method, headers, body }), req.signal);
     },

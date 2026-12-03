@@ -22,6 +22,9 @@ const id = (p: string) => {
   return p + "_" + time + rnd(14);
 };
 
+// The gate only serves this user-agent (with OpenCode's prompt and an x-opencode-session).
+export const CLI_UA = "opencode/1.19.0 ai-sdk/provider-utils/4.0.23 runtime/bun/1.3.14";
+
 const text = (c: any) => (typeof c === "string" ? c : (c ?? []).map((x: any) => x.text ?? "").join(""));
 
 // All ids (session, project, request) are minted per egress and never shared between egresses.
@@ -129,7 +132,7 @@ export async function hermes(req: Request, url: URL, relay: Relay, upstream: str
       headers: new Headers({
         authorization: "Bearer public",
         "content-type": "application/json",
-        "user-agent": "opencode/1.19.0 ai-sdk/provider-utils/4.0.23 runtime/bun/1.3.14",
+        "user-agent": CLI_UA,
         "x-opencode-client": "cli",
         "x-opencode-project": s.project,
         "x-opencode-session": sid,
