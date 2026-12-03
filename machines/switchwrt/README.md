@@ -160,7 +160,7 @@ switchwrt. switchwrt applies SQM, firewall, AdGuardHome and mwan3 to the
 internet path; it cannot see per-SSID or LAN↔LAN traffic that the ONT switches
 internally.
 
-## Dynamic uplink (P5): opportunistic ONT bridge at boot
+## Dynamic uplink (P5): opportunistic ONT bridge at boot and on ONT reboot
 
 The `dhcp` image also ships the runtime A→B upgrade. At boot,
 `S95ont-uplink` → `/usr/sbin/switchwrt-ont-uplink` waits for `192.168.2.1`,
@@ -172,6 +172,12 @@ verifies PPPoE, the house LAN/DHCP and the AP. On any failure it rolls back to
 DHCP and lets the ONT be the router again.
 
 - No ONT configuration is written; a plain ONT reboot returns State A.
+- `hotplug.d/iface/30-ont-uplink` runs the helper again on any `wan` ifup, so
+  an ONT reboot in State A upgrades automatically once the ONT serves DHCP
+  again — no switchwrt reboot. It exits immediately when the window is closed.
+  (In State B the watchdog's own pidfile suppresses it during the rollback, so
+  an ONT reboot there still lands in A until the next ONT reboot; same as
+  before.)
 - A watchdog checks `pppoe-wan` every 15 s. After 2 min without an address it
   reverts switchwrt to DHCP and best-effort undoes the ONT half.
 - Re-runnable and marked with `/etc/switchwrt/dynamic-b`. The static `pppoe`

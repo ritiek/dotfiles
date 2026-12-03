@@ -1,0 +1,21 @@
+#!/bin/sh
+# Re-run the P5 ONT upgrade when the uplink comes back.
+#
+# S95ont-uplink runs once per boot and, in State A, gives up if the ONT's
+# 601 s root-shell window is closed.  Without this hook an ONT reboot left the
+# box in A until the next switchwrt boot.  wan ifup is the signal that the ONT
+# has finished booting (its DHCP is answering again), which is exactly when
+# the window is open.  The helper's pidfile makes a boot-time double start or
+# a State B watchdog harmless.
+#
+# Sourced by /sbin/hotplug-call, so mode 644 is fine.  Detached like S95: the
+# helper waits for the ONT and can block for minutes on an upgrade.
+#
+# shortcut: any wan ifup retries the upgrade, including ones not caused by an
+# ONT reboot (netifd reloads).  Each retry costs a failed CLI login and exits;
+# upgrade to an uptime check if the ONT CLI starts logging lockouts.
+
+[ "$ACTION" = "ifup" ] || exit 0
+[ "$INTERFACE" = "wan" ] || exit 0
+[ -f /usr/sbin/switchwrt-ont-uplink ] || exit 0
+sh /usr/sbin/switchwrt-ont-uplink >/dev/null 2>&1 &
