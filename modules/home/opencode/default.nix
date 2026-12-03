@@ -15,8 +15,17 @@ let
   # Machines with this key register the `clawsiecats` provider (OpenCode's free models
   # through the ocfree middleman, machines/clawsiecats/services/ocfree) on activation.
   hasOcfreeKey = lib.strings.hasInfix "ocfree.key:" secretsContent;
+  # OpenCode Console key for the built-in `opencode` provider's free models.
+  # Separate from OPENCODE_API_KEY (the Go key) so both keep working.
+  hasFreeKey = lib.strings.hasInfix "opencode_free.key:" secretsContent;
   # Bifrost virtual key for the gateway on pilab (machines/pilab/compose/bifrost).
   hasBifrostKey = lib.strings.hasInfix "bifrost_vk.key:" secretsContent;
+  # mishy goes through the public clawsiecats vhost (machines/clawsiecats/services)
+  # rather than the tailnet address, which is the only route when off-tailnet.
+  bifrostURL =
+    if hostName == "mishy"
+    then "https://bifrost.clawsiecats.omg.lol"
+    else "http://pilab.lion-zebra.ts.net:3639";
 
   searxDomain = "clawsiecats.omg.lol";
 
@@ -93,6 +102,7 @@ in
   sops.secrets = {
     "z_ai_api.key" = lib.mkIf hasZaiApiKey {};
     "ocfree.key" = lib.mkIf hasOcfreeKey {};
+    "opencode_free.key" = lib.mkIf hasFreeKey {};
     "bifrost_vk.key" = lib.mkIf hasBifrostKey {};
     "github.token" = {};
     "paperless.url" = {};
@@ -219,7 +229,13 @@ in
       # Rotate across all connected providers; falls over on HTTP 429.
       websearch.provider = "random";
       provider = {
-        "opencode".options.timeout = false;
+        # Free models come from the built-in provider, keyed separately from
+        # OPENCODE_API_KEY so the Go key still serves opencode-go.
+        "opencode".options = {
+          timeout = false;
+        } // lib.optionalAttrs hasFreeKey {
+          apiKey = "{file:${config.sops.secrets."opencode_free.key".path}}";
+        };
         "opencode-go".options.timeout = false;
         # Straight to Anthropic with opencode-claude-auth's login, not through
         # Bifrost, so it keeps working when pilab is down.
@@ -310,7 +326,7 @@ in
           npm = "@opencode/ai/providers/openai-compatible";
           name = "Bifrost";
           options = {
-            baseURL = "http://pilab.lion-zebra.ts.net:3639/openai/v1";
+            baseURL = "${bifrostURL}/openai/v1";
             apiKey = "{file:${config.sops.secrets."bifrost_vk.key".path}}";
             modelsDiscovery = {
               enabled = true;
@@ -385,7 +401,7 @@ in
           # machines/pilab/compose/bifrost/mcp.nix.
           bifrost = lib.mkIf hasBifrostKey {
             type = "remote";
-            url = "http://pilab.lion-zebra.ts.net:3639/mcp";
+            url = "${bifrostURL}/mcp";
             oauth = false;
             headers.Authorization = "Bearer {file:${config.sops.secrets."bifrost_vk.key".path}}";
             timeout = { startup = 120000; catalog = 120000; };

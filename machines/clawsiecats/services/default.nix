@@ -361,6 +361,38 @@ let
         '';
       };
     };
+    # Bifrost (machines/pilab/compose/bifrost), the LLM gateway in front of
+    # Meridian, ocfree and Nous. It authenticates both surfaces itself -- the
+    # dashboard with the admin login, inference and /mcp with virtual keys --
+    # so there is no nginx gate, unlike meridian above.
+    "bifrost.${domain}" = http3Vhost // {
+      forceSSL = true;
+      enableACME = true;
+      locations."/" = {
+        proxyWebsockets = true;
+        extraConfig = ''
+          set $upstream "pilab.lion-zebra.ts.net:3639";
+          proxy_pass http://$upstream;
+
+          # recommendedProxySettings is only emitted for the proxyPass option,
+          # and the upstream has to stay a variable (see resolver above), so
+          # write the forwarding headers out.
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $host;
+
+          # Generations and the dashboard's live log stream idle between
+          # chunks; don't buffer or time them out.
+          proxy_buffering off;
+          proxy_read_timeout 3600s;
+          proxy_send_timeout 3600s;
+          # Long prompts and attached images.
+          client_max_body_size 64m;
+        '';
+      };
+    };
     # ocfree (./ocfree), the OpenCode free-tier middleman, as a public model provider.
     "models.${domain}" = http3Vhost // {
       forceSSL = true;
