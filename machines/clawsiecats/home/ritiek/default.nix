@@ -14,8 +14,6 @@
     ./../../../../modules/home/ssh.nix
     ./../../../../modules/home/opencode
     ./../../../../modules/home/direnv.nix
-
-    ./services/claude-hello-email.nix
   ];
 
   nixpkgs.overlays = [
