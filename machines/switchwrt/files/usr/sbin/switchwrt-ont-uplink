@@ -7,8 +7,14 @@
 # State A is the safe default: the ONT routes PPPoE and serves DHCP, this box
 # is a DHCP client.  State B is the optimisation: the ONT's nas1_0 is re-MACed
 # to ...:AB and enslaved in br0 (which is what keeps its ppp0 down), ebtables
-# isolates it, rai0 is dropped and the ONT dhcpd is killed; this box then
-# dials PPPoE from ...:AA and serves the house on eth1.
+# isolates it, the 5 GHz AP is re-MACed to ...:AC and kept in br0, and the ONT
+# dhcpd is killed; this box then dials PPPoE from ...:AA and serves the house
+# on eth1.
+#
+# rai0's vendor BSSID is ...:AA (the ISP WAN MAC), so leaving it in br0 makes
+# br0 keep ...:AA as a local FDB entry and swallow PADO.  The driver refuses
+# `ifconfig rai0 hw ether`; the working runtime lever is to unload mt7663_ap,
+# set MacAddress in the ramfs driver .dat, and load it again.
 #
 # The ONT half needs its root shell (telnet :1023), which only opens while the
 # ONT has been up for < 601 s and only on firmware 1.4.0.  This script therefore
@@ -21,8 +27,9 @@
 # /etc/switchwrt/ont-sys-payload.  Without both, this script stays in A and
 # only runs the B watchdog.
 #
-# Invoked at boot by /etc/init.d/ont-uplink.  Also safe to run by hand:
-#   ssh root@192.168.2.6 /usr/sbin/switchwrt-ont-uplink
+# Invoked at boot by /etc/init.d/ont-uplink.  Also safe to run by hand, but
+# detach it so the watchdog survives the ssh session:
+#   ssh root@192.168.2.6 'setsid /usr/sbin/switchwrt-ont-uplink'
 
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
@@ -30,6 +37,7 @@ export PATH
 ONT=192.168.2.1
 ONT_MAC=3C:52:A1:27:4D:AB   # nas1_0 in B; frees ...:AA for this box
 ISP_MAC=3C:52:A1:27:4D:AA   # nas1_0 (and rai0) in A
+ONT_5G_MAC=3C:52:A1:27:4D:AC # rai0 in B; non-AA BSSID keeps PADO working
 WAN_IF=pppoe-wan
 HOUSE_IF=eth1
 SECRET_DIR=/etc/switchwrt
@@ -97,6 +105,19 @@ ont_sh() {
 		printf '%s\n' "$@"
 		sleep 2
 	} | timeout 15 nc "$ONT" 1023 2>/dev/null
+}
+
+# Like ont_sh, but holds the connection open long enough for a driver reload
+# or interface bring-up.  The default 2 s post-sleep closes the pipe while
+# insmod/ifconfig are still running.
+ont_sh_wait() {
+	local wait="$1"
+	shift
+	{
+		sleep 1
+		printf '%s\n' "$@"
+		sleep "$wait"
+	} | timeout $((wait + 5)) nc "$ONT" 1023 2>/dev/null
 }
 
 # Ask the ONT CLI (telnet :23) for the root shell.  One password per fresh cli
@@ -182,6 +203,51 @@ EOF
 	} | timeout 20 nc "$ONT" 1023 2>/dev/null
 }
 
+# Set the 5 GHz base MAC and bring the AP back.  Runtime-only: the driver
+# refuses a live MAC change, so unload mt7663_ap, rewrite the ramfs .dat and
+# load it again.  The .dat is read when the interface is opened.
+ont_5g_set_mac() {
+	local mac="$1"
+	local out
+	local i=0
+
+	out=$(ont_sh 'ifconfig rai0 down 2>/dev/null' \
+		'brctl delif br0 rai0 2>/dev/null' \
+		'sleep 1' \
+		'rmmod mt7663_ap 2>/dev/null' \
+		'sleep 1' \
+		"grep '^mt7663_ap ' /proc/modules")
+	echo "$out" | grep -q '^mt7663_ap ' && {
+		log "ONT: mt7663_ap is still loaded"
+		return 1
+	}
+
+	ont_sh_wait 12 \
+		"sed -i 's/^MacAddress=.*/MacAddress=$mac/' /etc/Wireless/RT2860AP/RT2860AP5G.dat" \
+		"insmod /lib/modules/mt7663_ap.ko mac=$mac" \
+		'ifconfig rai0 up' \
+		'sleep 2' >/dev/null
+
+	while [ "$i" -lt 5 ]; do
+		out=$(ont_sh 'iwconfig rai0')
+		echo "$out" | grep -qi "Access Point: $mac" && break
+		sleep 2
+		i=$((i + 1))
+	done
+	echo "$out" | grep -qi "Access Point: $mac" || {
+		log "ONT: 5 GHz AP did not come up as $mac"
+		return 1
+	}
+
+	ont_sh 'brctl addif br0 rai0 2>/dev/null; true' >/dev/null
+	out=$(ont_sh 'brctl show br0')
+	echo "$out" | grep -qw rai0 || {
+		log "ONT: rai0 is not in br0"
+		return 1
+	}
+	return 0
+}
+
 # Apply the runtime-only ONT changes.  Idempotent: re-running is safe and is
 # how a lone switchwrt reboot recovers B while the ONT is still bridged.
 ont_upgrade() {
@@ -213,15 +279,6 @@ ont_upgrade() {
 		return 1
 	}
 
-	log "ONT: dropping rai0 from br0"
-	ont_sh 'brctl delif br0 rai0 2>/dev/null' \
-		'ifconfig rai0 down 2>/dev/null' >/dev/null
-	out=$(ont_sh 'brctl show br0')
-	echo "$out" | grep -qw rai0 && {
-		log "ONT: rai0 is still in br0"
-		return 1
-	}
-
 	log "ONT: stopping dhcpd"
 	out=$(ont_sh 'ps')
 	out=$(echo "$out" | awk '/[d]hcpd|[u]dhcpd/{print $1; exit}')
@@ -232,6 +289,19 @@ ont_upgrade() {
 		log "ONT: dhcpd is still running"
 		return 1
 	}
+
+	log "ONT: bringing up 5 GHz AP as $ONT_5G_MAC"
+	if ! ont_5g_set_mac "$ONT_5G_MAC"; then
+		# Keep B usable without 5 GHz; the old recipe dropped rai0.
+		log "ONT: 5 GHz AP step failed; leaving rai0 down"
+		ont_sh 'brctl delif br0 rai0 2>/dev/null' \
+			'ifconfig rai0 down 2>/dev/null' >/dev/null
+		out=$(ont_sh 'brctl show br0')
+		echo "$out" | grep -qw rai0 && {
+			log "ONT: rai0 is still in br0"
+			return 1
+		}
+	fi
 
 	log "ONT: checking ppp0 is gone"
 	out=$(ont_sh 'ifconfig -a')
@@ -261,19 +331,18 @@ ont_undo() {
 		"ifconfig nas1_0 hw ether $ISP_MAC" \
 		'ifconfig nas1_0 up' >/dev/null
 
-	log "ONT: restoring rai0"
-	ont_sh 'ifconfig rai0 up 2>/dev/null' \
-		'brctl addif br0 rai0 2>/dev/null' >/dev/null
+	log "ONT: restoring rai0 as $ISP_MAC"
+	ont_5g_set_mac "$ISP_MAC" || \
+		log "ONT: 5 GHz restore failed; an ONT reboot restores it"
 
 	# dhcpd does not respawn after a kill (P3); start it again.  nohup keeps
 	# it alive when the transient root shell exits.
 	log "ONT: restarting dhcpd"
 	ont_sh 'nohup dhcpd /var/tmp/dconf/udhcpd.conf >/dev/null 2>&1 &' >/dev/null
 
-	# The ONT's 5 GHz BSS does not reliably re-beacon after a runtime
-	# ifconfig up; a later ONT reboot restores it.  Internet, DHCP and the
-	# 2.4 GHz AP are already back, so this is a cosmetic gap, not darkness.
-	log "ONT: undo complete (5 GHz may need an ONT reboot to re-beacon)"
+	# If the reload above failed, the 5 GHz BSS may need an ONT reboot;
+	# internet, DHCP and the 2.4 GHz AP are already back.
+	log "ONT: undo complete"
 }
 
 # --- switchwrt half -------------------------------------------------------
@@ -317,6 +386,7 @@ apply_b() {
 verify_b() {
 	local ok=0
 	local i=0
+	local out
 
 	# reload_config/ifup return before eth1 is necessarily addressed; give it
 	# a few seconds before calling it a failure.
@@ -349,6 +419,13 @@ verify_b() {
 	iwinfo wlan0 info 2>/dev/null | grep -q 'ESSID: "switchboard-owrt"' || {
 		log "verify: 5 GHz AP is not up"; ok=1
 	}
+	# Diagnostic only: B still works without the ONT's 5 GHz AP, but a
+	# BSSID stuck on ...:AA is what originally killed PADO.
+	if port_open 1023; then
+		out=$(ont_sh 'iwconfig rai0' 2>/dev/null)
+		echo "$out" | grep -qi "Access Point: $ONT_5G_MAC" || \
+			log "verify: ONT 5 GHz AP is not on $ONT_5G_MAC"
+	fi
 	ping -I "$HOUSE_IF" -c 2 -W 2 "$ONT" >/dev/null 2>&1 || {
 		log "verify: ONT $ONT is not reachable"; ok=1
 	}

@@ -126,15 +126,17 @@ decrypt-XC220-G3 project.
    - MAC Clone → **Use Custom MAC Address** `3C:52:A1:27:4D:AB` (any value other
      than `…:AA`). The vendor bridge otherwise clones `…:AA` onto `nas1_0`,
      colliding with switchwrt's cloned ISP MAC.
-3. **Disable the 5 GHz radio.** Its BSSID is the ISP WAN MAC
-   `3C:52:A1:27:4D:AA`; while the radio is up, the ONT bridge keeps `…:AA` as a
-   local FDB entry and swallows every PADO reply meant for switchwrt. Disabling
-   the *SSID* is not enough — disable the *radio*. From the authenticated WebUI
-   console:
+3. **Keep the 5 GHz AP off `…:AA`.** Its vendor BSSID is the ISP WAN MAC
+   `3C:52:A1:27:4D:AA`; while `rai0` is in `br0` with that address, the bridge
+   keeps `…:AA` as a local FDB entry and swallows every PADO reply meant for
+   switchwrt. Disabling the *SSID* is not enough. The manual WebUI path disables
+   the *radio*:
    ```js
    $.dm.set({ oid: 'DEV2_WIFI_RADIO', data: { enable: 0, stack: '2,0,0,0,0,0' } })
    ```
-   2.4 GHz (`GNXS-2.4G-179C64`) is unaffected and keeps serving the house.
+   The P5 helper instead reloads the 5 GHz driver with `MacAddress=…:AC` and
+   keeps `rai0` in `br0`; see "Dynamic uplink" below. 2.4 GHz
+   (`GNXS-2.4G-179C64`) is unaffected either way.
 
 **Cabling:** switchwrt **`eth0` (WAN port)** → the ONT port bound as LAN2;
 switchwrt **`eth1` (LAN port)** → the other (unbound) ONT port. The two ONT
@@ -147,14 +149,14 @@ ports are interchangeable — bind whichever one `eth0` is plugged into.
                      |  EPON
              XC220-G3 ONT  (bridge WAN; nas1_0 = 3C:52:A1:27:4D:AB)
      LAN2 bound into bridge |        | LAN1 unbound + ra0..ra5 (GNXS-2.4G)
-                            |        |
+                            |        | + rai0 (GNXS-5G in B)
    switchwrt eth0 (WAN)     |        | switchwrt eth1 (house)
    MAC 3C:52:A1:27:4D:AA    |        | 192.168.2.250/24, DHCP .2-.249, NAT
    -> pppoe-wan 172.16.72.113                 |
-                                       house + ONT 2.4G Wi-Fi clients
+                                       house + ONT 2.4G/5G Wi-Fi clients
 ```
 
-House Wi-Fi clients associate to the ONT's own `GNXS-2.4G` AP, reach
+House Wi-Fi clients associate to the ONT's own `GNXS-2.4G`/`GNXS-5G` APs, reach
 `192.168.2.250` through the ONT's `br0`, and are routed/NATed/QoSed by
 switchwrt. switchwrt applies SQM, firewall, AdGuardHome and mwan3 to the
 internet path; it cannot see per-SSID or LAN↔LAN traffic that the ONT switches
@@ -166,8 +168,9 @@ The `dhcp` image also ships the runtime A→B upgrade. At boot,
 `S95ont-uplink` → `/usr/sbin/switchwrt-ont-uplink` waits for `192.168.2.1`,
 opens the ONT root shell through the CLI `sys` payload and, only if the 601 s
 window is open, applies the runtime ONT changes (re-MAC `nas1_0` to `…:AB`,
-enslave it in `br0`, install the ebtables isolation, drop `rai0`, kill
-`dhcpd`). It then applies the `files-pppoe/99-uplink-pppoe` UCI block and
+enslave it in `br0`, install the ebtables isolation, kill `dhcpd`, then unload
+`mt7663_ap`, re-MAC `rai0` to `…:AC` in the ramfs driver `.dat`, reload it and
+keep it in `br0`). It then applies the `files-pppoe/99-uplink-pppoe` UCI block and
 verifies PPPoE, the house LAN/DHCP and the AP. On any failure it rolls back to
 DHCP and lets the ONT be the router again.
 
@@ -184,11 +187,12 @@ DHCP and lets the ONT be the router again.
   image has no marker, so P5 stays idle there.
 - Dynamic B uses a 5 min house DHCP lease, so clients re-lease quickly after a
   fallback instead of keeping a dead `192.168.2.250` gateway for 12 h.
-- Logs: `logread -e ont-uplink`. Manual run:
-  `ssh root@<lease> /usr/sbin/switchwrt-ont-uplink`.
-- A runtime undo restores PPPoE, DHCP and the 2.4 GHz AP immediately, but the
-  ONT's 5 GHz BSS may need an ONT reboot to re-beacon. The common watchdog
-  path (ONT reboot) already restores everything.
+- Logs: `logread -e ont-uplink`. Manual run (detached, or the watchdog dies
+  with the ssh session):
+  `ssh root@<lease> 'setsid /usr/sbin/switchwrt-ont-uplink'`.
+- A runtime undo restores PPPoE, DHCP, the 2.4 GHz AP and (by reloading
+  `mt7663_ap` back to `…:AA`) the 5 GHz AP. If that reload fails, an ONT
+  reboot restores it; the common watchdog path (ONT reboot) already does.
 
 ## Secrets
 
@@ -273,9 +277,11 @@ For a **static `pppoe`** deployment:
 ## Troubleshooting notes (learned the hard way, 2026-11-30)
 
 - **PADI sent, no PADO / `Timeout waiting for PADO`.** Almost always the 5 GHz
-  radio is up (its BSSID = `…:AA`) and/or `nas1_0` still carries `…:AA`. Confirm
-  from the ONT root shell: `brctl showmacs br0 | grep 3c:52:a1:27:4d` — `…:AA`
-  must be a *non-local* entry on the LAN2 port, never local on `rai0`.
+  AP is on its vendor `…:AA` BSSID (old upgrade, failed reload or manually
+  re-enabled radio) and/or `nas1_0` still carries `…:AA`. Confirm from the ONT
+  root shell: `brctl showmacs br0 | grep 3c:52:a1:27:4d` — `…:AA` must be a
+  *non-local* entry on the LAN2 port, never local on `rai0`; `rai0` must be
+  `…:AC` (`iwconfig rai0`).
 - **PADO received, auth `Login incorrect`.** The WAN MAC is not `…:AA`. The ISP
   binds the account to it; discovery works from any MAC, auth does not.
 - **PPPoE up but the house has no internet.** The clients still have a State A
