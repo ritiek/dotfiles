@@ -43,15 +43,18 @@ LOG_TAG=ont-uplink
 log() { logger -t "$LOG_TAG" "$*"; }
 
 cleanup() { rm -f "$PIDFILE"; }
-trap cleanup EXIT INT TERM
 
 # One instance only: the watchdog lives here, so a second boot-time start (or
-# a manual run) must not fight the first.
+# a manual run) must not fight the first.  Install the traps only after
+# winning this check -- otherwise a duplicate deletes the owner's pidfile on
+# exit and the next caller starts a second watchdog.
 if [ -f "$PIDFILE" ]; then
 	pid=$(cat "$PIDFILE" 2>/dev/null)
 	[ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && exit 0
 fi
 echo $$ > "$PIDFILE"
+trap cleanup EXIT
+trap 'exit 0' INT TERM
 
 ONT_CLI_PASSWORD=$(cat "$SECRET_DIR/ont-cli-password" 2>/dev/null)
 ONT_SYS_PAYLOAD=$(cat "$SECRET_DIR/ont-sys-payload" 2>/dev/null)
@@ -332,8 +335,16 @@ verify_b() {
 	ip -4 addr show dev "$HOUSE_IF" 2>/dev/null | grep -q '192.168.2.250' || {
 		log "verify: $HOUSE_IF has no 192.168.2.250"; ok=1
 	}
-	netstat -lnu 2>/dev/null | grep -q ':67' || {
-		log "verify: house DHCP is not listening"; ok=1
+	# dnsmasq's dhcp_check caches "another DHCP server" when the ONT is still
+	# in State A during the upgrade, and a reload keeps honouring the stamp.
+	# The ONT dhcpd is dead by now, so drop it and regenerate: otherwise there
+	# is no house range and clients keep their State A gateway 192.168.2.1.
+	rm -f /var/run/dnsmasq.*."$HOUSE_IF".dhcp
+	/etc/init.d/dnsmasq reload
+	sleep 2
+	netstat -lnu 2>/dev/null | grep -q ':67' &&
+		grep -q 'dhcp-range=set:house' /var/etc/dnsmasq.conf.* 2>/dev/null || {
+		log "verify: house DHCP is not serving"; ok=1
 	}
 	iwinfo wlan0 info 2>/dev/null | grep -q 'ESSID: "switchboard-owrt"' || {
 		log "verify: 5 GHz AP is not up"; ok=1
@@ -470,7 +481,7 @@ main() {
 		# Retry the runtime upgrade if the window is open; this is the
 		# "power cut" path after a previous successful upgrade.
 		if wait_for_ont 45 && ont_get_shell && ont_upgrade; then
-			apply_reload wan
+			apply_reload wan house
 			if wait_pppoe 60 && verify_b; then
 				log "State B rebuilt"
 				touch "$MARKER"

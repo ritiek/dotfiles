@@ -278,6 +278,14 @@ For a **static `pppoe`** deployment:
   must be a *non-local* entry on the LAN2 port, never local on `rai0`.
 - **PADO received, auth `Login incorrect`.** The WAN MAC is not `…:AA`. The ISP
   binds the account to it; discovery works from any MAC, auth does not.
+- **PPPoE up but the house has no internet.** The clients still have a State A
+  lease (gateway `192.168.2.1`, the now-bridged ONT). On switchwrt,
+  `logread -e dnsmasq | grep "no address range"` + an empty
+  `/tmp/dhcp.leases` mean dnsmasq skipped the house range. That is a stale
+  `dhcp_check` stamp from the ONT's brief State A window:
+  `rm -f /var/run/dnsmasq.*.eth1.dhcp; /etc/init.d/dnsmasq reload`. P5 now
+  does this in `verify_b` and checks the generated `dhcp-range=set:house`.
+  Evidence: `evidence/wan-no-internet-2026-12-05.md` in the XC220 project.
 - **Which physical ONT port is LAN1 vs LAN2 is not reliably labelled.** Bind
   one in the UI, watch for PPPoE; if no PADO, the WAN cable is on the other
   port — rebind. (The bound port is `eth0.3`; the ebtables accept rule
