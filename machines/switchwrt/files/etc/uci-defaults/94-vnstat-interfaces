@@ -1,0 +1,23 @@
+#!/bin/sh
+# Traffic Monitor (luci-app-vnstat2) ships /etc/config/vnstat with an empty
+# interface list, so a fresh image's Graphs page says "No monitored
+# interfaces have been found".  Monitor everything this image can carry: the
+# interfaces present at first boot plus the logical devices that only appear
+# later (PPPoE parent/dial, the AP, the USB WiFi dongle and the USB tether).
+# The init script adds every name to the database at start and vnstatd
+# re-enables an interface once it appears, so no hotplug hook is needed.
+uci -q get vnstat.@vnstat[0] >/dev/null || uci add vnstat vnstat
+for i in $(ls /sys/class/net) br-lan eth0 eth1 pppoe-wan wlan0 wlan1 usb0 tailscale0 teql0; do
+	[ "$i" = "lo" ] && continue
+	uci -q get vnstat.@vnstat[0].interface | grep -qw "$i" && continue
+	uci add_list vnstat.@vnstat[0].interface="$i"
+done
+uci commit vnstat
+
+# The database defaults to /var/lib/vnstat, which is tmpfs: every graph was
+# wiped by a reboot.  Keep it on the SD card like the other history files
+# (96-persistent-logs); wear is an accepted trade-off.
+mkdir -p /srv/vnstat
+sed -i 's|^;*[[:space:]]*DatabaseDir .*|DatabaseDir "/srv/vnstat"|' /etc/vnstat.conf
+
+exit 0

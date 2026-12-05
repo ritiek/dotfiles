@@ -204,6 +204,27 @@ AP. On any failure it rolls back to DHCP and lets the ONT be the router again.
   `mt7663_ap` back to `…:AA`) the 5 GHz AP. If that reload fails, an ONT
   reboot restores it; the common watchdog path (ONT reboot) already does.
 
+## Traffic Monitor (vnStat)
+
+The LuCI **Status → Traffic Monitor** page (`luci-app-vnstat2`) ships with an
+empty interface list, so a fresh image showed "No monitored interfaces have
+been found". [`94-vnstat-interfaces`](./files/etc/uci-defaults/94-vnstat-interfaces)
+seeds it with every interface this image can have:
+
+`br-lan eth0 eth1 pppoe-wan tailscale0 teql0 wlan0 wlan1 usb0`
+
+(`wlan1` is the USB dongle's `wwan` uplink, `usb0` the USB tether; both appear
+only when the hardware is plugged in.) The init script adds every configured
+name to the database at start and vnstatd re-enables a name once its interface
+appears, so a fresh boot monitors `pppoe-wan`/`wlan0` as soon as they exist
+without a reload.
+
+The database lives in `/srv/vnstat` (set via `DatabaseDir` in
+`/etc/vnstat.conf`) instead of tmpfs `/var/lib/vnstat`, so the graphs keep
+their history across reboots — the same SD-card trade-off as
+[`96-persistent-logs`](./files/etc/uci-defaults/96-persistent-logs). To drop
+history, stop vnstat and delete `/srv/vnstat/vnstat.db`.
+
 ## Secrets
 
 [`secrets.yaml`](./secrets.yaml) (sops) holds flat keys. `pppoe` mode uses two
@@ -316,3 +337,12 @@ reload_config && ifup wan
   hardware watchdog eventually resets it (the NixOS `switchboard` config uses
   the same workaround with `echo c > /proc/sysrq-trigger`). Wait it out; a power
   cycle is always safe. Do not interpret the hang as a failed P5 upgrade.
+- **LuCI warns "Legacy rules detected" on Status → Firewall (nftables).** A
+  false positive: `mwan3` still marks packets through the iptables-nft shim
+  (the official package has no nftables backend), so its rules show up in
+  `iptables-save` even though they are nftables rules. There are no actual
+  legacy rules (`/proc/net/ip_tables_names` is empty). The image's
+  [`97-luci-legacy-warning`](./files/etc/uci-defaults/97-luci-legacy-warning)
+  patches the minified view to only warn when the dump did not come from the
+  nft shim (`(nf_tables)`); a LuCI bump that changes the minified text makes
+  the patch a no-op and the warning returns.
