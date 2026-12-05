@@ -45,36 +45,33 @@ switchwrt-sd = import ./machines/switchwrt/image.nix {
 };
 ```
 
-| Mode | Who is the house router | switchwrt WAN (`eth0`) | ONT role |
-|------|-------------------------|------------------------|----------|
-| **`dhcp`** (default) | the ONT | DHCP client on `192.168.2.0/24` | routes + PPPoE |
-| **`pppoe`** | **switchwrt** | PPPoE with the cloned ISP MAC | dumb L2 bridge |
+| Mode | switchwrt starts | switchwrt WAN (`eth0`) | ONT role |
+|------|------------------|------------------------|----------|
+| **`dhcp`** (default) | State A (DHCP client), then upgrades to B opportunistically | DHCP → PPPoE | persistent A (routes, both radios on); helper bridges at runtime |
+| **`pppoe`** | State B UCI pre-applied at first boot | PPPoE with the cloned ISP MAC | same persistent A; helper bridges at runtime |
 
-`dhcp` is the original, unchanged behaviour — the image ships `files/` verbatim
-and is byte-identical to before this knob existed.
+Both profiles are now **one cable** and use the same A→B helper. `dhcp` is the
+default: it starts with the ONT routing (safe, both radios on), then upgrades
+to switchwrt-dials-PPPoE when the ONT's runtime root shell is available.
+`pppoe` pre-applies the State B UCI at first boot (switchwrt dials immediately),
+but the ONT is still left in its persistent State A; the helper performs the
+runtime bridge, the 5 GHz re-MAC and the PPPoE-only ebtables filter, and rolls
+back to A if it cannot. No ONT flash writes in either profile.
 
-`pppoe` additionally ships one first-boot script,
-[`files-pppoe/99-uplink-pppoe`](./files-pppoe/99-uplink-pppoe), which rewrites
-the WAN to PPPoE and makes switchwrt route the ONT's LAN. Read that file's
-header — it is the authoritative description of the ONT-side requirements and
-the cabling.
+The `pppoe` first-boot script is
+[`files-pppoe/99-uplink-pppoe`](./files-pppoe/99-uplink-pppoe); its header is
+the authoritative description. Flipping modes is a one-word edit in
+`flake.nix` plus a rebuild/flash.
 
-Flipping modes is a one-word edit in `flake.nix` plus a rebuild/flash. Nothing
-else changes; `dhcp` stays the default so an ordinary reflash is never
-surprised into bridge mode.
-
-**Deployed on 2026-11-30:** `dhcp` (State A — the ONT dials PPPoE and serves
-DHCP + both radios, this box is a plain DHCP client). The board still runs an
-SD image that was flashed in `pppoe` mode; the same state was then applied by
-hand over SSH. The shipped `dhcp` image now reproduces it exactly:
+**Deployed on 2026-12-06:** one cable, dynamic B from the `dhcp` image. The ONT
+stays in its persistent State A (PPPoE, DHCP, both radios); the helper upgraded
+it at boot: `nas1_0` `…:AB` enslaved, PPPoE-only ebtables, 5 GHz `…:AC`, ONT
+dhcpd off; `network.house` `.250/24` on `eth0`, `br-lan` on `eth1` (local
+`192.168.3.0/24` wired LAN), PPPoE `172.16.72.113`. Both ONT Wi-Fi bands and a
+full ONT reboot were verified; the reboot re-upgrades automatically.
 `97-wifi-ap` selects 5 GHz (ch36/HT40), and
 [`92-uplink-lan-port`](./files/etc/uci-defaults/92-uplink-lan-port) leaves
-`eth1` out of `br-lan` and `wan6` inert, because `eth1` is on the ONT's house
-L2 and a second DHCP server there would race the ONT's. ONT side (persistent):
-PPPoE WAN with the ISP account from sops (`pppoe.username` /
-`pppoe.password`), service `digital`, untagged, LAN DHCP on, both
-radios on. See `research-root/evidence/dynamic-uplink-P2-2026-11-30.md` in the
-decrypt-XC220-G3 project.
+`eth1` out of `br-lan` during State A; the helper re-adds it in B.
 
 In this mode the uplink is DHCP, so `randomize-wwan-mac` gives `eth0` a fresh
 locally-administered MAC on every boot and the ONT issues a new lease — do not
@@ -91,10 +88,10 @@ LAN Settings → Client List (name `switchwrt`), or on its own AP at
   `macaddr=3C:52:A1:27:4D:AA` (the ISP binds the account to this MAC), and
   `pppname=pppoe-wan`.
 - `network.wan6`: `proto=none` (no IPv6 upstream).
-- `network.house`: static `192.168.2.250/24` on **`eth1`** (the board's LAN
-  socket) — the house gateway + management address. `br-lan`'s wired port
-  (`eth1`) is removed, so switchwrt's own `192.168.3.0/24` LAN is served only
-  over its Wi-Fi AP in this mode.
+- `network.house`: static `192.168.2.250/24` on **`eth0`** — the house gateway
+  + management address, sharing the PPPoE cable. `br-lan` is `eth1`
+  (`192.168.3.0/24`), the local wired LAN; the board's AP serves the same
+  subnet over Wi-Fi.
 - `dhcp.house`: serves `192.168.2.2–249` (the pool the ONT used, so existing
   leases survive), RA/DHCPv6 off.
 - Firewall: `house` joins the **lan** zone; the **wan** zone is matched by the
@@ -106,54 +103,42 @@ LAN Settings → Client List (name `switchwrt`), or on its own AP at
 - `mwan3` is unchanged: it keeps tracking the logical `wan`, whose device is now
   `pppoe-wan`.
 
-## ONT setup for `pppoe` mode (TP-Link XC220-G3)
+## ONT setup (one-cable B, both profiles)
 
-The ONT has **two** LAN ports. All of the following is persistent and done from
-its WebUI with the low-privilege `user` account (`http://192.168.2.1`, Advanced
-→ Network). The full narrative — why each step is needed and every failure mode
-hit while deploying — is in the research tree (outside this repo, which holds
-credentials and is not committed):
-`research-root/evidence/bridge-mode-DEPLOYED-2026-11-30.md` under the
-decrypt-XC220-G3 project.
+No persistent ONT configuration is needed. Leave the ONT in its normal State A:
+PPPoE WAN (`sra1405`/`123456`, service `digital`, untagged), LAN DHCP on, and
+both radios on. Do **not** add a Bridge WAN, do not disable the DHCP server, and
+do not disable the 5 GHz radio — the helper does the runtime bridge
+(`nas1_0` `…:AB`, enslaved in `br0`), the 5 GHz re-MAC (`rai0` `…:AC`), the
+PPPoE-only ebtables filter and the `dhcpd` kill. A plain ONT reboot returns it
+to A; the next switchwrt boot/hotplug re-upgrades.
 
-1. **LAN Settings → untick "DHCP Server".** Otherwise house clients keep getting
-   `192.168.2.1` as their gateway and bypass switchwrt.
-2. **Internet →** delete the `pppoe_gpon_0_0` WAN (a second untagged WAN is
-   rejected with error 85629), then **Add**:
-   - Connection Type **Bridge**, Service Type **Internet**, VLAN **off**.
-   - Interface Binding **LAN2 only**, "Disable DHCP service for the bound
-     LAN(s)" ticked.
-   - MAC Clone → **Use Custom MAC Address** `3C:52:A1:27:4D:AB` (any value other
-     than `…:AA`). The vendor bridge otherwise clones `…:AA` onto `nas1_0`,
-     colliding with switchwrt's cloned ISP MAC.
-3. **Keep the 5 GHz AP off `…:AA`.** Its vendor BSSID is the ISP WAN MAC
-   `3C:52:A1:27:4D:AA`; while `rai0` is in `br0` with that address, the bridge
-   keeps `…:AA` as a local FDB entry and swallows every PADO reply meant for
-   switchwrt. Disabling the *SSID* is not enough. The manual WebUI path disables
-   the *radio*:
-   ```js
-   $.dm.set({ oid: 'DEV2_WIFI_RADIO', data: { enable: 0, stack: '2,0,0,0,0,0' } })
-   ```
-   The P5 helper instead reloads the 5 GHz driver with `MacAddress=…:AC` and
-   keeps `rai0` in `br0`; see "Dynamic uplink" below. 2.4 GHz
-   (`GNXS-2.4G-179C64`) is unaffected either way.
+The helper needs the ONT admin CLI password + `sys` payload in `/etc/switchwrt`
+and the 601 s root-shell window. If it cannot get the shell, B rolls back to A
+and the ONT keeps routing — one cable and both Wi-Fi bands still work.
 
-**Cabling:** switchwrt **`eth0` (WAN port)** → the ONT port bound as LAN2;
-switchwrt **`eth1` (LAN port)** → the other (unbound) ONT port. The two ONT
-ports are interchangeable — bind whichever one `eth0` is plugged into.
+**Cabling:** one cable, switchwrt **`eth0` (WAN port)** → the ONT LAN port that
+the helper bridges to `nas1_0` (`eth0.3`, historically the LAN2/bound port).
+**`eth1` is the local `192.168.3.0/24` wired LAN** (`br-lan`). The ONT's port
+labels are unreliable; if there is no PADO, move the cable to the other LAN
+port — the helper's ebtables rules name `eth0.3`, so that is the one that works.
 
 ### How the pieces fit
 
 ```
           ISP BRAS (a0:36:9f:07:66:6c)
                      |  EPON
-             XC220-G3 ONT  (bridge WAN; nas1_0 = 3C:52:A1:27:4D:AB)
-     LAN2 bound into bridge |        | LAN1 unbound + ra0..ra5 (GNXS-2.4G)
-                            |        | + rai0 (GNXS-5G in B)
-   switchwrt eth0 (WAN)     |        | switchwrt eth1 (house)
-   MAC 3C:52:A1:27:4D:AA    |        | 192.168.2.250/24, DHCP .2-.249, NAT
-   -> pppoe-wan 172.16.72.113                 |
-                                       house + ONT 2.4G/5G Wi-Fi clients
+             XC220-G3 ONT  (persistent State A; helper bridges at runtime)
+       br0: eth0.1-4 + ra0..ra5 + rai0 (…:AC in B); nas1_0 = …:AB
+                     |
+                     |  one cable: untagged PPPoE + house L2
+                     |
+   switchwrt eth0 (WAN + house)
+   MAC 3C:52:A1:27:4D:AA
+   -> pppoe-wan 172.16.72.113
+   -> 192.168.2.250/24, DHCP .2-.249, NAT
+                     |
+        house + ONT 2.4G/5G Wi-Fi clients
 ```
 
 House Wi-Fi clients associate to the ONT's own `GNXS-2.4G`/`GNXS-5G` APs, reach
@@ -168,11 +153,12 @@ The `dhcp` image also ships the runtime A→B upgrade. At boot,
 `S95ont-uplink` → `/usr/sbin/switchwrt-ont-uplink` waits for `192.168.2.1`,
 opens the ONT root shell through the CLI `sys` payload and, only if the 601 s
 window is open, applies the runtime ONT changes (re-MAC `nas1_0` to `…:AB`,
-enslave it in `br0`, install the ebtables isolation, kill `dhcpd`, then unload
+enslave it in `br0`, install PPPoE-only ebtables accepts between `eth0.3` and
+`nas1_0` so house L2 never reaches the ISP, kill `dhcpd`, then unload
 `mt7663_ap`, re-MAC `rai0` to `…:AC` in the ramfs driver `.dat`, reload it and
-keep it in `br0`). It then applies the `files-pppoe/99-uplink-pppoe` UCI block and
-verifies PPPoE, the house LAN/DHCP and the AP. On any failure it rolls back to
-DHCP and lets the ONT be the router again.
+keep it in `br0`). It then applies the `files-pppoe/99-uplink-pppoe` UCI block
+(house `eth0`, `br-lan` `eth1`) and verifies PPPoE, the house LAN/DHCP and the
+AP. On any failure it rolls back to DHCP and lets the ONT be the router again.
 
 - No ONT configuration is written; a plain ONT reboot returns State A.
 - `hotplug.d/iface/30-ont-uplink` runs the helper again on any `wan` ifup, so
@@ -183,8 +169,17 @@ DHCP and lets the ONT be the router again.
   before.)
 - A watchdog checks `pppoe-wan` every 15 s. After 2 min without an address it
   reverts switchwrt to DHCP and best-effort undoes the ONT half.
-- Re-runnable and marked with `/etc/switchwrt/dynamic-b`. The static `pppoe`
-  image has no marker, so P5 stays idle there.
+- Re-runnable; `/etc/switchwrt/dynamic-b` marks a verified B. Both profiles use
+  the same helper (the `pppoe` image pre-applies the B UCI at first boot).
+- One cable: `eth0` is both the PPPoE parent and the house L3 (`192.168.2.250`).
+  The ONT's old whole-port `nas1_0 ↔ eth0.3` accept is replaced by
+  `0x8863`/`0x8864` only, so the ISP L2 sees PPPoE and nothing else; the ONT's
+  own vendor LAN chain keeps house↔house traffic local. The board's LAN socket
+  (`eth1`) is free, so `apply_b` keeps it in `br-lan` for the local
+  `192.168.3.0/24` wired LAN.
+- If the ONT rebuilds `br0` or re-applies its Bridge WAN (e.g. a UI save or a
+  Wi-Fi reconfigure), its vendor ebtables can return; the helper re-installs the
+  scoped rules on the next upgrade, not between upgrades.
 - Dynamic B uses a 5 min house DHCP lease, so clients re-lease quickly after a
   fallback instead of keeping a dead `192.168.2.250` gateway for 12 h.
 - Logs: `logread -e ont-uplink`. Manual run (detached, or the watchdog dies
@@ -256,23 +251,20 @@ switchwrt falls back to DHCP when the PPPoE session is lost. To force it
 immediately, `ssh root@192.168.2.250 ifdown wan` and wait two minutes, or reboot
 the ONT. No persistent ONT change is involved.
 
-For a **static `pppoe`** deployment:
-
-1. **ONT:** delete the Bridge WAN; re-add PPPoE (the ISP account from sops, service
-   `digital`, MTU 1480, untagged); re-enable the 5 GHz radio
-   (`$.dm.set` with `enable: 1`, stack `2,...`); re-enable the LAN DHCP server.
-2. **switchwrt:** flash the `uplinkMode = "dhcp"` image, or by hand:
-   ```sh
-   uci set network.wan.proto=dhcp
-   uci -q delete network.house
-   uci -q delete dhcp.house
-   uci -q delete network.wan.pppname
-   uci -q delete network.wan.username
-   uci -q delete network.wan.password
-   uci commit
-   reload_config && ifup wan
-   ```
-   (Re-add `eth1` to `br-lan`'s `ports` if you want the wired LAN port back.)
+The `pppoe` profile behaves the same way: its B config is runtime-only on the
+ONT, so `ifdown wan` or an ONT reboot drops it back to A/DHCP. Nothing
+persistent to undo on the ONT. On switchwrt:
+```sh
+uci set network.wan.proto=dhcp
+uci -q delete network.house
+uci -q delete dhcp.house
+uci -q delete network.wan.pppname
+uci -q delete network.wan.username
+uci -q delete network.wan.password
+uci commit
+reload_config && ifup wan
+```
+(`eth1` stays in `br-lan`; the `pppoe` block sets it.)
 
 ## Troubleshooting notes (learned the hard way, 2026-11-30)
 
@@ -280,7 +272,7 @@ For a **static `pppoe`** deployment:
   AP is on its vendor `…:AA` BSSID (old upgrade, failed reload or manually
   re-enabled radio) and/or `nas1_0` still carries `…:AA`. Confirm from the ONT
   root shell: `brctl showmacs br0 | grep 3c:52:a1:27:4d` — `…:AA` must be a
-  *non-local* entry on the LAN2 port, never local on `rai0`; `rai0` must be
+  *non-local* entry on `eth0.3` (LAN2), never local on `rai0`; `rai0` must be
   `…:AC` (`iwconfig rai0`).
 - **PADO received, auth `Login incorrect`.** The WAN MAC is not `…:AA`. The ISP
   binds the account to it; discovery works from any MAC, auth does not.
@@ -289,8 +281,9 @@ For a **static `pppoe`** deployment:
   `logread -e dnsmasq | grep "no address range"` + an empty
   `/tmp/dhcp.leases` mean dnsmasq skipped the house range. That is a stale
   `dhcp_check` stamp from the ONT's brief State A window:
-  `rm -f /var/run/dnsmasq.*.eth1.dhcp; /etc/init.d/dnsmasq reload`. P5 now
-  does this in `verify_b` and checks the generated `dhcp-range=set:house`.
+  `rm -f /var/run/dnsmasq.*.eth0.dhcp; /etc/init.d/dnsmasq reload` (the helper
+  derives the device from `network.house.device`). P5 now does this in
+  `verify_b` and checks the generated `dhcp-range=set:house`.
   Evidence: `evidence/wan-no-internet-2026-12-05.md` in the XC220 project.
 - **Which physical ONT port is LAN1 vs LAN2 is not reliably labelled.** Bind
   one in the UI, watch for PPPoE; if no PADO, the WAN cable is on the other

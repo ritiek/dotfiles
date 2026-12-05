@@ -5,11 +5,13 @@
 # project and its P3 evidence file for the recipe this wraps.
 #
 # State A is the safe default: the ONT routes PPPoE and serves DHCP, this box
-# is a DHCP client.  State B is the optimisation: the ONT's nas1_0 is re-MACed
-# to ...:AB and enslaved in br0 (which is what keeps its ppp0 down), ebtables
-# isolates it, the 5 GHz AP is re-MACed to ...:AC and kept in br0, and the ONT
-# dhcpd is killed; this box then dials PPPoE from ...:AA and serves the house
-# on eth1.
+# is a DHCP client; both ONT radios stay up (5 GHz as ...:AA).  State B is the
+# optimisation: the ONT's nas1_0 is re-MACed to ...:AB and enslaved in br0
+# (which is what keeps its ppp0 down), ebtables carries PPPoE only, the 5 GHz
+# AP is re-MACed to ...:AC and kept in br0, and the ONT dhcpd is killed; this
+# box then dials PPPoE from ...:AA and serves the house on eth0 (one cable,
+# shared with the PPPoE parent).  Both uplink profiles use this same A->B
+# logic; the "pppoe" image just pre-applies the B UCI at first boot.
 #
 # rai0's vendor BSSID is ...:AA (the ISP WAN MAC), so leaving it in br0 makes
 # br0 keep ...:AA as a local FDB entry and swallow PADO.  The driver refuses
@@ -39,12 +41,15 @@ ONT_MAC=3C:52:A1:27:4D:AB   # nas1_0 in B; frees ...:AA for this box
 ISP_MAC=3C:52:A1:27:4D:AA   # nas1_0 (and rai0) in A
 ONT_5G_MAC=3C:52:A1:27:4D:AC # rai0 in B; non-AA BSSID keeps PADO working
 WAN_IF=pppoe-wan
-HOUSE_IF=eth1
+# Follow the committed UCI; one-cable B puts the house on eth0, shared with
+# the PPPoE parent.  (The helper also re-reads this inside verify_b, after
+# apply_b may have changed it.)
+HOUSE_IF=$(uci -q get network.house.device 2>/dev/null)
+[ -n "$HOUSE_IF" ] || HOUSE_IF=eth0
 SECRET_DIR=/etc/switchwrt
 PIDFILE=/var/run/ont-uplink.pid
-# Only a B state created by this script is dynamic.  The static "pppoe" image
-# also runs proto=pppoe, but its ONT is a permanent bridge and must never be
-# rolled back to DHCP, so the marker distinguishes the two.
+# Set after a verified B.  Informational: both uplink profiles use the same
+# A->B logic, and a failed B rolls back to DHCP/A.
 MARKER=/etc/switchwrt/dynamic-b
 LOG_TAG=ont-uplink
 
@@ -159,28 +164,40 @@ ont_get_shell() {
 
 # --- ONT half -------------------------------------------------------------
 
-# Append after the existing FORWARD jumps.  The State-A chains do not match
-# nas1_0 (they only know ra+/eth+/rai+), so these rules are reached.
+# Allow only PPPoE between the bound port and nas1_0.  The old whole-port
+# accept forwarded every house frame from eth0.3 to the ISP L2 in the
+# one-cable layout; the vendor LAN chain already handles house<->house
+# traffic, so nothing but 0x8863/0x8864 belongs on this pair.  The scoped
+# accepts are inserted before the DROP rules; the old whole-port accepts are
+# removed so a previous run cannot keep matching first.
 ont_ebtables_add() {
 	{
 		sleep 1
 		cat <<'EOF'
 ebtables -D FORWARD -i nas1_0 -o eth0.3 -j ACCEPT 2>/dev/null
-ebtables -A FORWARD -i nas1_0 -o eth0.3 -j ACCEPT
 ebtables -D FORWARD -i eth0.3 -o nas1_0 -j ACCEPT 2>/dev/null
-ebtables -A FORWARD -i eth0.3 -o nas1_0 -j ACCEPT
 ebtables -D FORWARD -i nas1_0_+ -o eth0.3 -j ACCEPT 2>/dev/null
-ebtables -A FORWARD -i nas1_0_+ -o eth0.3 -j ACCEPT
 ebtables -D FORWARD -i eth0.3 -o nas1_0_+ -j ACCEPT 2>/dev/null
-ebtables -A FORWARD -i eth0.3 -o nas1_0_+ -j ACCEPT
-ebtables -D FORWARD -i nas1_0 -j DROP 2>/dev/null
-ebtables -A FORWARD -i nas1_0 -j DROP
-ebtables -D FORWARD -o nas1_0 -j DROP 2>/dev/null
-ebtables -A FORWARD -o nas1_0 -j DROP
-ebtables -D FORWARD -i nas1_0_+ -j DROP 2>/dev/null
-ebtables -A FORWARD -i nas1_0_+ -j DROP
-ebtables -D FORWARD -o nas1_0_+ -j DROP 2>/dev/null
-ebtables -A FORWARD -o nas1_0_+ -j DROP
+ebtables -D FORWARD -i nas1_0 -o eth0.3 -p 0x8863 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i nas1_0 -o eth0.3 -p 0x8864 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i eth0.3 -o nas1_0 -p 0x8863 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i eth0.3 -o nas1_0 -p 0x8864 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i nas1_0_+ -o eth0.3 -p 0x8863 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i nas1_0_+ -o eth0.3 -p 0x8864 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i eth0.3 -o nas1_0_+ -p 0x8863 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i eth0.3 -o nas1_0_+ -p 0x8864 -j ACCEPT 2>/dev/null
+ebtables -I FORWARD 4 -i nas1_0 -o eth0.3 -p 0x8863 -j ACCEPT
+ebtables -I FORWARD 4 -i nas1_0 -o eth0.3 -p 0x8864 -j ACCEPT
+ebtables -I FORWARD 4 -i eth0.3 -o nas1_0 -p 0x8863 -j ACCEPT
+ebtables -I FORWARD 4 -i eth0.3 -o nas1_0 -p 0x8864 -j ACCEPT
+ebtables -I FORWARD 4 -i nas1_0_+ -o eth0.3 -p 0x8863 -j ACCEPT
+ebtables -I FORWARD 4 -i nas1_0_+ -o eth0.3 -p 0x8864 -j ACCEPT
+ebtables -I FORWARD 4 -i eth0.3 -o nas1_0_+ -p 0x8863 -j ACCEPT
+ebtables -I FORWARD 4 -i eth0.3 -o nas1_0_+ -p 0x8864 -j ACCEPT
+ebtables -L FORWARD | grep -q -- '-i nas1_0 -j DROP' || ebtables -A FORWARD -i nas1_0 -j DROP
+ebtables -L FORWARD | grep -q -- '-o nas1_0 -j DROP' || ebtables -A FORWARD -o nas1_0 -j DROP
+ebtables -L FORWARD | grep -q -- '-i nas1_0_+ -j DROP' || ebtables -A FORWARD -i nas1_0_+ -j DROP
+ebtables -L FORWARD | grep -q -- '-o nas1_0_+ -j DROP' || ebtables -A FORWARD -o nas1_0_+ -j DROP
 EOF
 		sleep 2
 	} | timeout 20 nc "$ONT" 1023 2>/dev/null
@@ -194,6 +211,14 @@ ebtables -D FORWARD -i nas1_0 -o eth0.3 -j ACCEPT 2>/dev/null
 ebtables -D FORWARD -i eth0.3 -o nas1_0 -j ACCEPT 2>/dev/null
 ebtables -D FORWARD -i nas1_0_+ -o eth0.3 -j ACCEPT 2>/dev/null
 ebtables -D FORWARD -i eth0.3 -o nas1_0_+ -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i nas1_0 -o eth0.3 -p 0x8863 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i nas1_0 -o eth0.3 -p 0x8864 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i eth0.3 -o nas1_0 -p 0x8863 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i eth0.3 -o nas1_0 -p 0x8864 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i nas1_0_+ -o eth0.3 -p 0x8863 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i nas1_0_+ -o eth0.3 -p 0x8864 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i eth0.3 -o nas1_0_+ -p 0x8863 -j ACCEPT 2>/dev/null
+ebtables -D FORWARD -i eth0.3 -o nas1_0_+ -p 0x8864 -j ACCEPT 2>/dev/null
 ebtables -D FORWARD -i nas1_0 -j DROP 2>/dev/null
 ebtables -D FORWARD -o nas1_0 -j DROP 2>/dev/null
 ebtables -D FORWARD -i nas1_0_+ -j DROP 2>/dev/null
@@ -372,6 +397,21 @@ apply_b() {
 		return 1
 	}
 
+	# One cable: the bound port already carries the house L2, so the house L3
+	# shares eth0 with the PPPoE parent.  The shared block already sets this;
+	# repeat it for an older deployed block.
+	uci set network.house.device='eth0'
+
+	# One cable also frees the board's LAN socket.  The shared block sets
+	# br-lan=eth1; repeat it for an older deployed block.
+	for d in $(uci show network | sed -n "s/^network\.\([^.=]*\)\.name='br-lan'$/\1/p"); do
+		case " $(uci -q get network.$d.ports) " in
+			*" eth1 "*) ;;
+			*) uci add_list network.$d.ports='eth1' ;;
+		esac
+	done
+	uci commit network
+
 	# Dynamic B is a boot-time optimisation, not a permanent deployment.  A
 	# short house lease means clients that got .250 as their gateway re-lease
 	# quickly after a rollback to A (otherwise they would keep a dead gateway
@@ -388,8 +428,13 @@ verify_b() {
 	local i=0
 	local out
 
-	# reload_config/ifup return before eth1 is necessarily addressed; give it
-	# a few seconds before calling it a failure.
+	# The house device changes during an A->B upgrade (apply_b sets eth0), so
+	# read the committed value here, not once at process start.
+	HOUSE_IF=$(uci -q get network.house.device 2>/dev/null)
+	[ -n "$HOUSE_IF" ] || HOUSE_IF=eth1
+
+	# reload_config/ifup return before the house device is necessarily
+	# addressed; give it a few seconds before calling it a failure.
 	while [ "$i" -lt 10 ]; do
 		ip -4 addr show dev "$HOUSE_IF" 2>/dev/null | grep -q '192.168.2.250' && break
 		sleep 1
@@ -525,12 +570,8 @@ main() {
 
 	proto=$(uci -q get network.wan.proto)
 
-	# A static "pppoe" image has no dynamic marker: its ONT is a permanent
-	# bridge, so the watchdog/rollback must not run there.
-	if [ "$proto" = "pppoe" ] && [ ! -f "$MARKER" ]; then
-		log "static pppoe deployment; dynamic uplink idle"
-		exit 0
-	fi
+	# Both uplink profiles use the same A->B logic: the pppoe image just
+	# pre-applies the B UCI, so a lost session rolls back to DHCP/A.
 
 	if [ -z "$ONT_CLI_PASSWORD" ] || [ -z "$ONT_SYS_PAYLOAD" ]; then
 		log "ONT CLI secrets missing; upgrade disabled"

@@ -369,13 +369,17 @@
           # Builds OpenWrt from source natively; see
           # machines/switchwrt/image.nix for details.
           #
-          # uplinkMode = "dhcp" is the current topology (the ONT routes and
-          # this box is a DHCP client on 192.168.2.0/24).  Flip it to "pppoe"
-          # for ONT bridge mode: the ONT becomes a dumb L2 conduit and this
-          # box dials the ISP (cloned WAN MAC) and routes the ONT's LAN.
+          # Both uplink profiles are one-cable and use the same A->B helper:
+          #   "dhcp"  starts in State A (the ONT routes; this box is a DHCP
+          #           client) and upgrades to B opportunistically;
+          #   "pppoe" pre-applies the B UCI at first boot (this box dials the
+          #           ISP with the cloned WAN MAC).
+          # The ONT stays in its persistent State A (both radios on); the
+          # helper does the runtime bridge, 5 GHz re-MAC and PPPoE-only filter,
+          # and rolls back to A if it cannot.  Flip the mode at build time.
           switchwrt-sd = import ./machines/switchwrt/image.nix {
             inherit inputs pkgs;
-            uplinkMode = "dhcp"; # "pppoe" = ONT bridge mode
+            uplinkMode = "dhcp"; # "pppoe" = pre-apply State B at first boot
           };
         }
       )

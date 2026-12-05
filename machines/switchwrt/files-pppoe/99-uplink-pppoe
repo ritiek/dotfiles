@@ -1,42 +1,36 @@
 #!/bin/sh
-# ONT bridge-mode uplink (image built with uplinkMode = "pppoe").
+# One-cable PPPoE uplink (image built with uplinkMode = "pppoe").
 #
-# The ONT (TP-Link XC220-G3, 2 LAN ports) is a dumb L2 conduit: its own PPPoE
-# WAN is deleted and one LAN port (bound as LAN2) is put into a Bridge WAN, so
-# this box dials the ISP itself and also routes the ONT's 192.168.2.0/24 LAN.
-# See research-root/BRIDGE-MODE.md.
+# This profile pre-applies the State B UCI at first boot: switchwrt dials PPPoE
+# from ...:AA and serves the house on 192.168.2.250/24.  The ONT stays in its
+# persistent State A (it routes PPPoE and serves DHCP, both radios on); the P5
+# helper (/usr/sbin/switchwrt-ont-uplink) upgrades it at runtime when the 601 s
+# root shell is available, and rolls back to A otherwise.  This is the same
+# helper the default "dhcp" image uses opportunistically.
 #
-# Cabling (verified 2026-11-30): this board has two NICs.
-#   - eth0 (WAN port)  -> the ONT port bound as LAN2  (PPPoE / ISP side)
-#   - eth1 (LAN port)  -> the ONT's other port (unbound = LAN1)  (house side)
-# The two ONT ports are interchangeable; what matters is that eth0 lands on the
-# bound (LAN2) port and eth1 on the unbound one.
+# Cabling: one cable, switchwrt eth0 (WAN port) -> the ONT LAN port that maps
+# to eth0.3 (the port the helper bridges to nas1_0; previously the LAN2/bound
+# port).  eth1 is the local 192.168.3.0/24 wired LAN (br-lan).  No second cable.
+# The ONT's port labels are unreliable; if there is no PADO, move the cable to
+# the other LAN port — the helper's ebtables rules name eth0.3, so that is the
+# one that works.
 #
-# ONT-side requirements (WebUI, `user` account, all persistent):
-#   - PPPoE WAN deleted, Bridge WAN added, Service Internet, VLAN off,
-#     Interface Binding LAN2 only, "Disable DHCP service for the bound LAN(s)"
-#     ticked.
-#   - The Bridge WAN's MAC-clone field set to a *different* MAC than this box's
-#     cloned ISP MAC (we used 3C:52:A1:27:4D:AB on the ONT vs 3C:52:A1:27:4D:AA
-#     here).  Otherwise nas1_0 carries AA and collides with the clone below.
-#   - 5 GHz radio DISABLED (DEV2_WIFI_RADIO stack 2 enable=0 -- the SSID-level
-#     disable is NOT enough): the ONT's 5 GHz AP's BSSID is the ISP WAN MAC
-#     3C:52:A1:27:4D:AA, so while it is up br0 has AA as a local FDB entry and
-#     swallows every PADO reply meant for this box.  2.4 GHz stays up for the
-#     house.
-#   - The ONT's DHCP server turned off globally (LAN Settings), so house
-#     clients get their lease and gateway from this box, not 192.168.2.1.
+# ONT-side requirements: none persistent.  Leave the ONT in State A: PPPoE WAN
+# (sra1405/123456, service digital, untagged), LAN DHCP on, 2.4/5 GHz radios
+# on.  The helper does the runtime bridge (nas1_0 -> ...:AB, enslaved in br0),
+# the 5 GHz re-MAC (rai0 -> ...:AC), the PPPoE-only ebtables filter and the
+# dhcpd kill; a plain ONT reboot returns it to A.  It needs the ONT admin CLI
+# password + sys payload in /etc/switchwrt, and the root-shell window.
 #
-# Runtime/dynamic variant (research-root/DYNAMIC-UPLINK.md P3, verified
-# 2026-11-30) — same switchwrt half, ONT half done in the 601 s root shell:
+# Runtime recipe (research-root/DYNAMIC-UPLINK.md P3/P4, verified 2026-11-30
+# and 2026-12-06):
 #   ifconfig nas1_0 down; ifconfig nas1_0 hw ether 3C:52:A1:27:4D:AB;
 #   ifconfig nas1_0 up; brctl addif br0 nas1_0
-#   ebtables: accept nas1_0<->eth0.3, drop all other nas1_0 traffic
-#   brctl delif br0 rai0; ifconfig rai0 down     (frees 3C:52:A1:27:4D:AA)
+#   ebtables: accept only 0x8863/0x8864 between nas1_0 and eth0.3, drop the rest
+#   reload mt7663_ap with MacAddress=...:AC; brctl addif br0 rai0
 #   kill <dhcpd>
 # Enslaving nas1_0 is what keeps the ONT's ppp0 down; kill or ACT_PPP_DISCONN
-# alone is undone by its AlwaysOn logic within 25-45 s.  A plain ONT reboot
-# returns it to State A (no persistent writes).
+# alone is undone by its AlwaysOn logic within 25-45 s.  No ONT flash writes.
 #
 # Credentials are NOT here: the image is world-readable in /nix/store.  They
 # arrive at runtime via machines/switchwrt/deploy-secrets.sh ->
@@ -58,35 +52,33 @@ uci set network.wan.macaddr='3C:52:A1:27:4D:AA'
 # No DHCPv6 on the ISP L2; this service has no IPv6.
 uci set network.wan6.proto='none'
 
-# House LAN: keep a static address on the ONT's subnet (outside its old DHCP
-# pool, .2-.249) and route/NAT it over pppoe-wan.  This is also the management
-# address, since the ONT stops answering DHCP on the bound port.
+# House LAN: static .250 on the same eth0 that carries PPPoE.  The bound port
+# is on both L2s (house br0 + ISP nas1_0), so one cable carries both; the
+# helper's PPPoE-only ebtables accepts keep house frames off the ISP.  This is
+# also the management address in B.
 #
-# It must NOT ride on eth0: eth0 carries the cloned ISP MAC
-# (3C:52:A1:27:4D:AA) for PPPoE, and the ONT's bridge drops/mis-delivers frames
-# for that MAC to its own interfaces.  So eth0 stays PPPoE-only and the house
-# gets its own port: eth1 (the board's LAN socket) on the unbound ONT port.
-# Cost: no wired 192.168.3.0/24 LAN port any more; the board's own AP keeps
-# serving that subnet over Wi-Fi.
-for d in $(uci show network | sed -n "s/^network\.\(@device\[[0-9]*\]\)\.name='br-lan'$/\1/p"); do
-	uci set network.$d.ports=''
+# eth1 is the board's LAN socket and is free in this one-cable layout, so it
+# becomes the local 192.168.3.0/24 wired LAN (br-lan); the board's own AP
+# serves the same subnet over Wi-Fi.
+for d in $(uci show network | sed -n "s/^network\.\([^.=]*\)\.name='br-lan'$/\1/p"); do
+	uci set network.$d.ports='eth1'
 done
 
 uci set network.house=interface
 uci set network.house.proto='static'
-uci set network.house.device='eth1'
+uci set network.house.device='eth0'
 uci set network.house.ipaddr='192.168.2.250/24'
 uci set network.wan.pppname='pppoe-wan'
 uci commit network
 
 # DHCP for the house LAN.  Same pool the ONT used (.2-.249), so devices that
 # still hold a lease can keep their address.  No RA/DHCPv6: there is no IPv6
-# upstream, and this segment can reach the ISP L2 through the bound port.
+# upstream; the bound port carries PPPoE only (the helper filters it).
 uci set dhcp.house=dhcp
 uci set dhcp.house.interface='house'
 uci set dhcp.house.start='2'
 uci set dhcp.house.limit='248'
-uci set dhcp.house.leasetime='12h'
+uci set dhcp.house.leasetime='5m'
 uci set dhcp.house.dhcpv4='server'
 uci set dhcp.house.ra='disabled'
 uci set dhcp.house.dhcpv6='disabled'

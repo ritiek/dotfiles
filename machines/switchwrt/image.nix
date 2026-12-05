@@ -47,10 +47,13 @@
 {
   inputs,
   pkgs,
-  # Uplink profile: "dhcp" (the ONT routes; today's default) or "pppoe" (the
-  # ONT is a dumb L2 conduit and this box dials the ISP itself).  The pppoe
-  # profile only adds files-pppoe/99-uplink-pppoe to the image; see its
-  # header for the ONT-side requirements.
+  # Uplink profile: both are one-cable and use the same A->B helper.
+  #   "dhcp"  starts in State A (the ONT routes) and upgrades opportunistically;
+  #   "pppoe" pre-applies the State B UCI at first boot.
+  # The ONT stays in its persistent State A (both radios on); the helper does
+  # the runtime bridge, 5 GHz re-MAC and PPPoE-only ebtables filter.  The pppoe
+  # profile additionally installs files-pppoe/99-uplink-pppoe as a first-boot
+  # uci-default; see its header.
   uplinkMode ? "dhcp",
 }:
 assert builtins.elem uplinkMode [ "dhcp" "pppoe" ];
