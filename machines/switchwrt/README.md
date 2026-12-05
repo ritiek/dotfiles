@@ -123,6 +123,21 @@ the helper bridges to `nas1_0` (`eth0.3`, historically the LAN2/bound port).
 labels are unreliable; if there is no PADO, move the cable to the other LAN
 port — the helper's ebtables rules name `eth0.3`, so that is the one that works.
 
+### Subnets
+
+Two LANs, one router; both are routed/NATed over `pppoe-wan` (no double NAT —
+the ONT is a bridge):
+
+- **`192.168.2.0/24` — the ONT's L2.** Devices on the ONT's LAN ports and on
+  `GNXS-2.4G`/`GNXS-5G` get their DHCP/gateway from switchwrt's `house`
+  interface: `.250`, pool `.2-.249`, 5 min leases.
+- **`192.168.3.0/24` — switchwrt's own LAN.** Devices on its `eth1` LAN port
+  and the `switchboard-owrt` AP get `.3.1`, pool `.100-.249`, 12 h leases.
+
+Traffic between the two subnets goes through switchwrt (the `lan` zone forwards),
+but L2 broadcast/discovery (mDNS, SSDP, DHCP) does not cross the router. Put
+devices that must share a broadcast domain on the same side.
+
 ### How the pieces fit
 
 ```
