@@ -132,7 +132,9 @@ the ONT is a bridge):
   `GNXS-2.4G`/`GNXS-5G` get their DHCP/gateway from switchwrt's `house`
   interface: `.250`, pool `.2-.249`, 5 min leases.
 - **`192.168.3.0/24` — switchwrt's own LAN.** Devices on its `eth1` LAN port
-  and the `switchboard-owrt` AP get `.3.1`, pool `.100-.249`, 12 h leases.
+  and the `switchboard-owrt` AP get `.3.1`, pool `.100-.249`, 5 min leases
+  (same as the house range, so DHCP option changes reach associated clients
+  quickly; roaming between the two subnets always re-leases anyway).
 
 Traffic between the two subnets goes through switchwrt (the `lan` zone forwards),
 but L2 broadcast/discovery (mDNS, SSDP, DHCP) does not cross the router. Put
@@ -329,10 +331,11 @@ reload_config && ifup wan
   an ifscope default route, and every socket says "No route to host"; Android
   loses DNS and its Tailscale control connection. Fix: advertise AGH with
   `uci add_list dhcp.house.dhcp_option='6,192.168.2.250'` and
-  `dhcp.lan.dhcp_option='6,192.168.3.1'`, then reload dnsmasq. Clients on the
-  12 h LAN lease need a renew; the 5 min house range picks it up quickly.
-  Evidence: `evidence/client-no-internet-dhcp-dns-2026-12-06.md` in the XC220
-  project.
+  `dhcp.lan.dhcp_option='6,192.168.3.1'`, then reload dnsmasq. Both ranges now
+  use a 5 min lease, so an already-associated client picks up an option change
+  within minutes; roaming between the `.2` GNXS APs and `switchboard-owrt` is a
+  subnet change and always re-leases. Evidence:
+  `evidence/client-no-internet-dhcp-dns-2026-12-06.md` in the XC220 project.
 - **Which physical ONT port is LAN1 vs LAN2 is not reliably labelled.** Bind
   one in the UI, watch for PPPoE; if no PADO, the WAN cable is on the other
   port — rebind. (The bound port is `eth0.3`; the ebtables accept rule
