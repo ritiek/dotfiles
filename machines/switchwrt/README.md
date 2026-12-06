@@ -321,6 +321,18 @@ reload_config && ifup wan
   derives the device from `network.house.device`). P5 now does this in
   `verify_b` and checks the generated `dhcp-range=set:house`.
   Evidence: `evidence/wan-no-internet-2026-12-05.md` in the XC220 project.
+- **Wi-Fi clients have an IP but no internet (macOS/Android only).** This is
+  the `95-adguardhome-dns` layer: moving dnsmasq to `port=5354` stops it from
+  auto-advertising itself as the DHCP DNS server, and OpenWrt's init script only
+  emits option 6 for DHCPv6/RA. Linux falls back to MagicDNS and still works;
+  macOS refuses to make the service primary without a DNS server, installs only
+  an ifscope default route, and every socket says "No route to host"; Android
+  loses DNS and its Tailscale control connection. Fix: advertise AGH with
+  `uci add_list dhcp.house.dhcp_option='6,192.168.2.250'` and
+  `dhcp.lan.dhcp_option='6,192.168.3.1'`, then reload dnsmasq. Clients on the
+  12 h LAN lease need a renew; the 5 min house range picks it up quickly.
+  Evidence: `evidence/client-no-internet-dhcp-dns-2026-12-06.md` in the XC220
+  project.
 - **Which physical ONT port is LAN1 vs LAN2 is not reliably labelled.** Bind
   one in the UI, watch for PPPoE; if no PADO, the WAN cable is on the other
   port — rebind. (The bound port is `eth0.3`; the ebtables accept rule

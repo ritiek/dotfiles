@@ -16,6 +16,16 @@
 # the standard port so AGH can bind :53 on the real interfaces instead --
 # `option port` only affects dnsmasq's DNS listener, DHCP (67/68) is a
 # separate protocol/socket and is completely unaffected by this.
+#
+# BUT: once dnsmasq is not on :53 it no longer offers itself as the DHCP DNS
+# server (option 6), so clients get an address and a router but no resolver.
+# Linux papers over it (falls back to MagicDNS / the gateway), macOS does not:
+# without a DHCP DNS server configd never marks the service primary, installs
+# only an ifscope default route, and every socket fails with "No route to
+# host" -- that was the 2026-12-06 "Wi-Fi has no internet on the MacBook/Redmi"
+# fault.  Advertise AGH explicitly on both ranges; the house range is created
+# later by files-pppoe/99-uplink-pppoe, which sets its own option 6.
+uci set dhcp.lan.dhcp_option='6,192.168.3.1'
 uci set dhcp.@dnsmasq[0].port='5354'
 # dnsmasq no longer needs an upstream of its own: the only queries it'll
 # ever receive now are *.lan lookups forwarded in by AGH, which it already

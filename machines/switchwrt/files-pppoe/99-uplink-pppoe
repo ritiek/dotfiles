@@ -80,6 +80,10 @@ uci set dhcp.house.start='2'
 uci set dhcp.house.limit='248'
 uci set dhcp.house.leasetime='5m'
 uci set dhcp.house.dhcpv4='server'
+# dnsmasq runs on :5354 behind AdGuardHome, so it no longer auto-advertises a
+# DNS server; without this, macOS clients get no resolver and no global default
+# route (see 95-adguardhome-dns).  Advertise AGH on :53.
+uci set dhcp.house.dhcp_option='6,192.168.2.250'
 uci set dhcp.house.ra='disabled'
 uci set dhcp.house.dhcpv6='disabled'
 uci commit dhcp
