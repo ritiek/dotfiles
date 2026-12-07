@@ -803,6 +803,8 @@ in
         "session.tab.next" = "ctrl+tab,alt+down,alt+j";
         "session.tab.previous" = "ctrl+shift+tab,alt+up,alt+k";
         "session.tab.select.10" = "<leader>0,ctrl+0,alt+0";
+        "pane.focus.left" = "<leader>left,alt+h";
+        "pane.focus.right" = "<leader>right,alt+l";
       } // lib.genAttrs (map (n: "session.tab.select.${toString n}") (lib.range 1 9))
         (k: let n = lib.last (lib.splitString "." k); in "<leader>${n},ctrl+${n},alt+${n}");
       attention.notifications = true;
