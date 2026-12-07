@@ -43,6 +43,11 @@
   networking.hostName = "mishy";
   time.timeZone = "Asia/Kolkata";
 
+  # Random UDP source port instead of the default 41641: mishy shares the house
+  # CGNAT egress with alcove/radrubble, and a fixed 41641 mapping wedges hole
+  # punching (see the incident note in machines/pilab/default.nix).
+  services.tailscale.port = 0;
+
   # TODO: Make adjustments and set this to false.
   nixpkgs.config.allowUnfree = true;
 
