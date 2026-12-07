@@ -21,6 +21,9 @@ in
     # open-design-image-build service below) so the glibc-linked
     # vela-cli-linux-arm64 binary can actually run on this Alpine image.
     image = "open-design-local:latest";
+    # The image's own user is uid 1001, which on the host is immi. Run as 1000
+    # so files written into the data bind mount belong to ritiek.
+    user = "1000:1000";
     environment = {
       NODE_ENV = "production";
       NODE_OPTIONS = "--max-old-space-size=192";
