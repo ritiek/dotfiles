@@ -153,10 +153,10 @@ in
 {
   sops.secrets."bt_speaker.mac_address" = { owner = "ritiek"; };
 
-  # A speaker that is already on while radrubble boots doesn't reconnect by
-  # itself, so dial it for ~10 min after boot (the sleep comes first so
-  # wireplumber has registered its A2DP endpoints). Switched on later, the
-  # speaker connects to us on its own.
+  # The speaker doesn't reconnect by itself: it only remembers one host (a
+  # phone takes its link key) and is often off at boot. So keep dialling until
+  # it answers, and trust it once seen so BlueZ reconnects it later too.
+  # (The sleep comes first so wireplumber has registered its A2DP endpoints.)
   systemd.user.services.bt-speaker-connect = {
     wantedBy = [ "default.target" ];
     after = [ "wireplumber.service" ];
@@ -164,11 +164,12 @@ in
     script = ''
       mac=$(tr _ : < ${config.sops.secrets."bt_speaker.mac_address".path})
       btctl=${config.hardware.bluetooth.package}/bin/bluetoothctl
-      for _ in $(seq 20); do
+      while :; do
         sleep 30
         # Connecting an already-connected speaker errors out, so check first.
         # Output names the MAC, which is kept in sops; keep it out of the journal.
         $btctl info "$mac" 2>/dev/null | grep -q 'Connected: yes' && exit 0
+        $btctl trust "$mac" >/dev/null 2>&1
         timeout 30 $btctl connect "$mac" >/dev/null 2>&1 && exit 0
       done
     '';
