@@ -205,6 +205,14 @@ in
         Credentials are in `/run/secrets/3proxy.users` on those machines (`user:CL:pass` format).
       - Use `rg` (ripgrep) instead of `grep` and `fd` (fd-find) instead of `find` for searching
         through code and files.
+    ''
+    + lib.optionalString hasBifrostKey ''
+      - `bifrost` is a code-mode MCP gateway: specialized servers sit behind it
+        (nixos/context7 docs, github, homeassistant, immich photos, paperless documents,
+        open_design, kindly_web_search, playwright browsers, bifrost_admin).
+        `listToolFiles` lists them, `readToolFile` gives a server's tool signatures, and
+        `executeToolCode` calls them. Check `listToolFiles` before saying a tool is
+        unavailable.
     '';
     commands = {
       rebuild-switch = ''
