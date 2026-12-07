@@ -32,7 +32,7 @@
         # Ritiek Malhotra <ritiekmalhotra123@gmail.com>
         source = (pkgs.fetchurl {
           url = "https://keys.openpgp.org/vks/v1/by-fingerprint/66FF60997B04845FF4C0CB4FEB6FC9F9FC964257";
-          sha256 = "sha256-FoZfnwrRID7CRa7FYBd7LUlA7E1IfaJEMzyNJqoi+s4=";
+          sha256 = "sha256-s/eqNwkODO557A5YNnjlQCWtxjFokULF2J+aWaX414k=";
         });
         trust = 5;
       }
