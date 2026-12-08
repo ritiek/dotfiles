@@ -259,6 +259,9 @@
     cleanOnBoot = true;
   };
 
+  # SD card, no room for a growing journal (was ~4G).
+  services.journald.settings.Journal.SystemMaxUse = "1G";
+
   systemd.settings.Manager.RuntimeWatchdogSec = "360s";
 
   # systemd-oomd runs by default but watches nothing unless these slices

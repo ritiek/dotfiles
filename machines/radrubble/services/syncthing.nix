@@ -94,4 +94,15 @@ in
   # The NixOS module defaults to PrivateUsers=yes, which makes root appear as
   # an unprivileged UID and prevents reading /var/lib/hass.
   systemd.services.syncthing.serviceConfig.PrivateUsers = lib.mkForce false;
+
+  # Syncthing (root) writes .stignore as root:0600, and HA (hass) then fails
+  # its nightly backup with EACCES on that one file *after* writing a full
+  # tarball. The unregistered tarball is never pruned by HA retention, so the
+  # disk fills one backup at a time. syncthing-init re-pushes the ignore
+  # patterns on every start, so this also covers later pattern changes.
+  systemd.services.syncthing-init.serviceConfig.ExecStartPost = [
+    (pkgs.writeShellScript "chmod-stignore" ''
+      ${pkgs.coreutils}/bin/chmod 0644 /var/lib/hass/.stignore /var/lib/hass-db/.stignore || true
+    '')
+  ];
 }
