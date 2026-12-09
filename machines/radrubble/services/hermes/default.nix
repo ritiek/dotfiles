@@ -626,12 +626,15 @@ in
         #   base_url = "https://opencode.ai/zen/go/v1";
         #   api_key = "\${OPENCODE_GO_API_KEY}";
         # };
-        # compression = {
-        #   provider = "opencode-go";
-        #   model = "deepseek-v4-flash";
-        #   base_url = "https://opencode.ai/zen/go/v1";
-        #   api_key = "\${OPENCODE_GO_API_KEY}";
-        # };
+        # Pin compression instead of letting it auto-detect the main model.
+        # Auto-detect reads the room's live provider as "custom" with no
+        # named endpoint, gets a connection error, and then refuses to guess
+        # another provider -- so EVERY summary failed, long rooms grew until
+        # the model 400'd and the gateway auto-reset the session.
+        compression = {
+          provider = "custom:bifrost";
+          model = "ocfree/deepseek-v4.1-flash-free";
+        };
       };
 
       toolsets = [ "all" ];
