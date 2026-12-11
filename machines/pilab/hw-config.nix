@@ -214,7 +214,8 @@ in
   # PCIe switch on the Seeed dual-M.2 HAT. There is NO microSD card.
   #
   #   nvme0n1p1  1.1G  vfat  FIRMWARE          -> /boot/firmware
-  #   nvme0n1p2  618G  ext4  NIXOS_SD          -> /
+  #   nvme0n1p2  618G  btrfs NIXOS_SD          -> / (subvolumes @, @home, @nix,
+  #                                               @docker, @EVERYTHING_ELSE)
   #   nvme0n1p3  313G  ext4  NIX_BINARY_CACHE
   #   nvme1n1    1.8T  LUKS  HOMELAB_MEDIA     -> unlocked post-boot, see home/ritiek
   #
@@ -235,13 +236,23 @@ in
   # an NVMe device", singular), so a second bootable drive makes boot
   # non-deterministic. It is unambiguous today only because nvme1n1 is
   # whole-disk LUKS with no partition table.
-  fileSystems = {
-    "/" = {
+  #
+  # NIXOS_SD was converted in place from ext4 with btrfs-convert. @EVERYTHING_ELSE
+  # is deliberately not in fileSystems: a noauto entry would still be pulled in
+  # at boot by the RequiresMountsFor= of the units that gate on that path.
+  fileSystems = let
+    # Same mount options as HOMELAB_MEDIA (see homelab-mount in home/ritiek).
+    subvol = name: {
       device = "/dev/disk/by-label/NIXOS_SD";
-      fsType = "ext4";
-      autoResize = true;
-      options = [ "noatime" ];
+      fsType = "btrfs";
+      options = [ "defaults" "noatime" "nodiscard" "noautodefrag" "ssd" "space_cache=v2" "compress-force=zstd:3" "subvol=${name}" ];
     };
+  in {
+    # sd-image.nix also sets fsType = "ext4" for "/".
+    "/" = subvol "@" // { fsType = lib.mkForce "btrfs"; autoResize = true; };
+    "/nix" = subvol "@nix";
+    "/home" = subvol "@home";
+    "/var/lib/docker" = subvol "@docker";
   };
 
   # Ref:
@@ -269,6 +280,7 @@ in
     enable = true;
     fileSystems = [
       homelabMediaPath
+      "/"
     ];
   };
 
