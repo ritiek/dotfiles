@@ -1,4 +1,4 @@
-{ config, lib, pkgs, everythingElsePath, homelabMediaPath, ... }:
+{ config, lib, pkgs, utils, everythingElsePath, homelabMediaPath, ... }:
 
 let
   # qBittorrent's systemd service runs with a minimal PATH (coreutils/findutils/
@@ -38,17 +38,14 @@ let
   };
 in
 
-# Migrated from pilab's docker/oci-containers *arr stack. EVERYTHING_ELSE is
-# the same LUKS-encrypted btrfs drive that used to be plugged into pilab,
-# containing the existing Radarr/Sonarr/Bazarr/Prowlarr/qBittorrent/Jellyfin/
-# Jellyseerr state (databases, configs, media, downloads) as-is.
+# Migrated from pilab's docker/oci-containers *arr stack. The Radarr/Sonarr/
+# Bazarr/Prowlarr/qBittorrent/Jellyfin/Jellyseerr/Frigate state (databases,
+# configs, media, downloads) lives on pilab's LUKS-encrypted EVERYTHING_ELSE
+# partition, which pilab exports here over NFS at the same path, so every
+# path inside it is unchanged.
 #
-# Nothing here auto-starts at boot: EVERYTHING_ELSE is mounted/unmounted
-# imperatively via `sudo mediaserver-mount`/`mediaserver-unmount`
-# (machines/chocomelt/home/ritiek/default.nix), and services are started/
-# stopped explicitly via `sudo mediaserver-start`/`mediaserver-stop`. A udev
-# rule additionally stops everything if the drive is unplugged without
-# running mediaserver-stop first.
+# The mediaserver timer below mounts it and starts the stack on its own, at
+# boot and whenever pilab (re)exports it after homelab-mount unlocks it.
 
 let
   arrConfigs = "${everythingElsePath}/arr/configs";
@@ -56,18 +53,20 @@ let
 
   # Nixarr's per-service systemd unit names (seerr.service, not
   # jellyseerr.service; qui.service is a separate WebUI proxy unit alongside
-  # qbittorrent.service).
+  # qbittorrent.service). In start order.
   units = [
+    "qbittorrent.service"
+    "qui.service"
+    "prowlarr.service"
     "radarr.service"
     "sonarr.service"
     "bazarr.service"
-    "prowlarr.service"
-    "qbittorrent.service"
-    "qui.service"
-    "jellyfin.service"
     "seerr.service"
+    "jellyfin.service"
     "frigate.service" # ./frigate.nix
   ];
+  unitList = lib.concatStringsSep " " units;
+  mountUnit = "${utils.escapeSystemdPath everythingElsePath}.mount";
 
   requiredMounts = [ everythingElsePath ];
 in
@@ -265,12 +264,30 @@ in
     ];
   };
 
+  # pilab only exports EVERYTHING_ELSE while homelab-mount has it unlocked, so
+  # the mediaserver service below mounts it instead of boot. hard, never soft:
+  # the stack's SQLite databases live here, and a soft timeout drops writes.
+  fileSystems.${everythingElsePath} = {
+    device = "pilab.lion-zebra.ts.net:${everythingElsePath}";
+    fsType = "nfs";
+    options = [
+      "rw"
+      "nfsvers=4.2"
+      "hard"
+      "noatime"
+      "noauto"
+      "_netdev"
+      "x-systemd.mount-timeout=30s"
+    ];
+  };
+
+
   # Self-healing ownership fixups for the migrated pilab data: nixarr's
   # hardcoded per-service UIDs (radarr=275, sonarr=274, bazarr=232,
   # prowlarr=293, qbittorrent=72, jellyfin=146, seerr=262, group media=169)
   # don't match pilab's docker UIDs (1000, or 4311 for jellyfin).
   # systemd-tmpfiles-setup.service only runs once at boot, before
-  # EVERYTHING_ELSE is mounted, so `mediaserver-mount` re-runs
+  # EVERYTHING_ELSE is mounted, so the mediaserver service re-runs
   # `systemd-tmpfiles --create` after mounting to apply these every time.
   #
   # Uses the structured `systemd.tmpfiles.settings` form (typed
@@ -317,8 +334,8 @@ in
     "${arrConfigs}/jellyfin/data/root/default/Shows/tvshows.mblink".F.argument = "${everythingElsePath}/arr/tv";
   };
 
-  # Nothing should autostart at boot -- everything is started explicitly via
-  # `sudo mediaserver-start` once EVERYTHING_ELSE is mounted.
+  # Nothing starts these directly: the mediaserver service below starts them
+  # one a minute once EVERYTHING_ELSE is mounted.
   #
   # Additionally, qBittorrent gets a preStart hook (see below): its
   # single-instance guard (its vendored QtLocalPeer) writes a `lockfile`
@@ -328,7 +345,7 @@ in
   # qbittorrent-nox takes the hasAnotherInstance() path in main.cpp and exits
   # 0 *silently* (the "Another qBittorrent instance is already running"
   # message only prints when argc == 1, and systemd passes arguments), so the
-  # service dies within seconds of `mediaserver-start` with no failure
+  # service dies within seconds of being started with no failure
   # anywhere -- only 4 lines in qBittorrent's own file log show the early
   # shutdown. First hit 2026-08-30: the lockfile held PID 3305 from the last
   # pre-reboot run, which the next boot assigned to [kworker/R-btrfs-fixup].
@@ -349,8 +366,8 @@ in
       # leaves them 2755, so sonarr/radarr (group media) can read but not
       # move/delete the files they import. 0002 keeps them group-writable.
       qbittorrent.serviceConfig.UMask = "0002";
-      # on-failure (not always) so mediaserver-stop still stops it: qBittorrent
-      # has segfaulted under load and otherwise stayed down until started by hand.
+      # on-failure (not always) so stopping it by hand sticks: qBittorrent has
+      # segfaulted under load and otherwise stayed down until started by hand.
       qbittorrent.serviceConfig.Restart = "on-failure";
       qbittorrent.serviceConfig.RestartSec = "10s";
       # A list definition is concatenated with nixpkgs' bare-string
@@ -378,12 +395,75 @@ in
       # for stream parameters, and this 2GB board thrashes in zram until it
       # stops answering. 50M still finds every stream in those files.
       jellyfin.environment.JELLYFIN_FFmpeg__probesize = "50M";
+
+      # Mounts EVERYTHING_ELSE and starts the stack, retried every minute until
+      # pilab exports it. Once mounted it only checks that pilab still answers:
+      # - no answer (pilab down or rebooting): leave the stack alone; the hard
+      #   mount freezes it and it carries on once pilab is back;
+      # - stale handle (pilab up but not exporting it): stop the stack and
+      #   unmount, so it starts afresh once the export is back;
+      # - a unit that died meanwhile is started again (one stopped by hand isn't).
+      mediaserver = {
+        description = "Mount EVERYTHING_ELSE from pilab and start the media stack";
+        path = with pkgs; [ coreutils gawk gnugrep util-linux systemd ];
+        serviceConfig.Type = "oneshot";
+        script = ''
+          mp=${everythingElsePath}
+          mounted() { awk -v mp="$mp" '$2 == mp { f = 1 } END { exit !f }' /proc/self/mounts; }
+
+          if mounted; then
+            if err=$(timeout -s KILL 30 stat --cached=never "$mp/." 2>&1 >/dev/null); then
+              for u in ${unitList}; do
+                if systemctl is-failed -q "$u"; then
+                  echo "$u failed, starting it again"
+                  systemctl reset-failed "$u"
+                  systemctl start "$u" || true
+                  sleep 60
+                fi
+              done
+              exit 0
+            fi
+            case "$err" in
+              *"Stale file handle"*) ;;
+              *) echo "pilab isn't answering, leaving the stack to wait for it"; exit 0 ;;
+            esac
+            echo "pilab stopped exporting EVERYTHING_ELSE: stopping the stack and unmounting"
+            systemctl stop ${unitList}
+            umount "$mp" || umount -f "$mp"
+          fi
+
+          if ! systemctl start ${mountUnit}; then
+            echo "pilab isn't exporting EVERYTHING_ELSE yet"
+            exit 0
+          fi
+          # Never let the stack create fresh state on an empty or wrong filesystem.
+          if [ ! -d "$mp/arr/configs" ] || [ ! -d "$mp/qbittorrent/config" ]; then
+            echo "$mp has no arr/configs or qbittorrent/config, unmounting it again"
+            systemctl stop ${mountUnit}
+            exit 1
+          fi
+
+          # systemd-tmpfiles-setup ran at boot, before the mount, so apply the
+          # fixups above now. Both nixarr and nixpkgs declare some of the same
+          # paths; tmpfiles keeps the first and says so, drop just that notice.
+          systemd-tmpfiles --create 2> >(grep -v ': Duplicate line for path ' >&2) || true
+
+          # One unit a minute: started together their startup peaks overlap past
+          # the 2GB of RAM and the board thrashes in zram until it stops answering.
+          systemctl reset-failed ${unitList} 2>/dev/null || true
+          for u in ${unitList}; do
+            systemctl start "$u" || true
+            sleep 60
+          done
+        '';
+      };
     };
 
-  # Auto-stop everything if EVERYTHING_ELSE is unplugged without running
-  # `sudo mediaserver-stop` first. Deliberately no ACTION=="add" auto-start
-  # rule -- starting is always explicit via `sudo mediaserver-start`.
-  services.udev.extraRules = ''
-    ACTION=="remove", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="EVERYTHING_ELSE", ENV{ID_FS_TYPE}!="", RUN+="${pkgs.systemd}/bin/systemctl stop ${lib.concatStringsSep " " units}"
-  '';
+  systemd.timers.mediaserver = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "1min";
+      OnUnitInactiveSec = "1min";
+    };
+  };
 }
