@@ -99,6 +99,10 @@ in
     # linux-defconfig-fragment.config rather than waiting to hit the bug.
     "pcie_aspm=off"
     "nvme_core.default_ps_max_latency_us=0"
+    # The KIOXIA EXCERIA G2 root is DRAM-less and borrows host RAM (HMB)
+    # through the BSP PCIe/IOMMU path. On the FPC slot its I/O stalled ~40 s
+    # into boot; in a USB enclosure (no HMB) it is fine. Run it without HMB.
+    "nvme.max_host_mem_size_mb=0"
     # Prints "calling %pS @ %i" / "initcall %pS returned ..." at KERN_DEBUG
     # level for every driver init/probe call. Was added to trace a
     # suspected boot hang (see configuration.nix's boot.consoleLogLevel

@@ -130,6 +130,22 @@ in
   # When the initrd gives up (e.g. no root device), keep its journal and
   # kernel log on the microSD (initrd-log/ at the partition root, next to
   # boot/) so the failure can be read without a serial console.
+  # shortcut: temporary, while debugging the NVMe root on the FPC PCIe slot.
+  # Mirrors the kernel log onto the microSD (another bus) with synchronous
+  # writes, so an NVMe I/O stall is still recorded. Drop once PCIe is stable.
+  systemd.services.dmesg-to-sd = {
+    wantedBy = [ "sysinit.target" ];
+    unitConfig = {
+      DefaultDependencies = false;
+      RequiresMountsFor = "/boot";
+    };
+    path = [ pkgs.util-linux pkgs.coreutils ];
+    script = ''
+      echo "=== boot $(cat /proc/sys/kernel/random/boot_id) $(cat /proc/cmdline)" | dd of=/boot/pcie-dmesg.log oflag=sync,append conv=notrunc status=none
+      dmesg --follow --time-format iso | dd of=/boot/pcie-dmesg.log oflag=sync,append conv=notrunc status=none
+    '';
+  };
+
   boot.initrd.systemd.services.save-initrd-log = {
     wantedBy = [ "emergency.target" ];
     unitConfig.DefaultDependencies = false;
