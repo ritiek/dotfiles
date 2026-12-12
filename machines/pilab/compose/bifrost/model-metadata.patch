@@ -1,5 +1,5 @@
 diff --git a/core/providers/anthropic/anthropic.go b/core/providers/anthropic/anthropic.go
-index b288c99..404dd76 100644
+index 5aa498f..28aa40b 100644
 --- a/core/providers/anthropic/anthropic.go
 +++ b/core/providers/anthropic/anthropic.go
 @@ -435,6 +435,12 @@ func (provider *AnthropicProvider) listModelsByKey(ctx *schemas.BifrostContext,
@@ -78,16 +78,23 @@ index 0000000..858a639
 +	require.Equal(t, "Meridian/claude-odd", *response.Data[2].Name)
 +}
 diff --git a/core/providers/anthropic/models.go b/core/providers/anthropic/models.go
-index f04b17c..5d40ec3 100644
+index 5e88214..4857700 100644
 --- a/core/providers/anthropic/models.go
 +++ b/core/providers/anthropic/models.go
-@@ -46,14 +46,7 @@ func (response *AnthropicListModelsResponse) ToBifrostListModelsResponse(provide
+@@ -41,21 +41,12 @@ func (response *AnthropicListModelsResponse) ToBifrostListModelsResponse(provide
+ 	included := make(map[string]bool)
+ 
+ 	for _, model := range response.Data {
+-		description := nonEmptyPtr(model.Description)
+ 		for _, result := range pipeline.FilterModel(model.ID) {
+ 			resolvedKey := strings.ToLower(result.ResolvedID)
  			if included[resolvedKey] {
  				continue
  			}
 -			entry := schemas.Model{
 -				ID:              string(providerKey) + "/" + result.ResolvedID,
 -				Name:            schemas.Ptr(model.DisplayName),
+-				Description:     description,
 -				Created:         schemas.Ptr(model.CreatedAt.Unix()),
 -				MaxInputTokens:  model.MaxInputTokens,
 -				MaxOutputTokens: model.MaxTokens,
@@ -97,42 +104,48 @@ index f04b17c..5d40ec3 100644
  			if result.AliasValue != "" {
  				entry.Alias = schemas.Ptr(result.AliasValue)
  			}
-@@ -114,13 +107,22 @@ func (model *AnthropicModel) ToBifrostModelRetrieveResponse(providerKey schemas.
+@@ -196,18 +187,27 @@ func (model *AnthropicModel) ToBifrostModelRetrieveResponse(providerKey schemas.
  	}
  
  	return &schemas.BifrostModelRetrieveResponse{
 -		Model: schemas.Model{
 -			ID:              string(providerKey) + "/" + model.ID,
 -			Name:            schemas.Ptr(model.DisplayName),
+-			Description:     nonEmptyPtr(model.Description),
 -			Created:         schemas.Ptr(model.CreatedAt.Unix()),
 -			MaxInputTokens:  model.MaxInputTokens,
 -			MaxOutputTokens: model.MaxTokens,
 -			ProviderExtra:   model.Capabilities,
 -		},
 +		Model: model.toBifrostModel(string(providerKey) + "/" + model.ID),
-+	}
-+}
-+
+ 	}
+ }
+ 
 +// toBifrostModel maps an Anthropic model onto a Bifrost model with the given ID,
 +// reading the context size and the supported effort levels it advertises.
 +func (model *AnthropicModel) toBifrostModel(id string) schemas.Model {
 +	entry := schemas.Model{
 +		ID:              id,
 +		Name:            schemas.Ptr(model.DisplayName),
++		Description:     nonEmptyPtr(model.Description),
 +		Created:         schemas.Ptr(model.CreatedAt.Unix()),
 +		ContextLength:   model.ContextWindow,
 +		MaxInputTokens:  model.MaxInputTokens,
 +		MaxOutputTokens: model.MaxTokens,
 +		ProviderExtra:   model.Capabilities,
- 	}
++	}
 +	providerUtils.ApplyCatalogMetadata(&entry, nil, model.Capabilities, nil)
 +	return entry
- }
++}
++
+ // nonEmptyPtr returns the trimmed string as a pointer, or nil when it is blank.
+ func nonEmptyPtr(s string) *string {
+ 	if s = strings.TrimSpace(s); s == "" {
 diff --git a/core/providers/anthropic/types.go b/core/providers/anthropic/types.go
-index 5945419..9d99025 100644
+index b9e68b2..f5c2667 100644
 --- a/core/providers/anthropic/types.go
 +++ b/core/providers/anthropic/types.go
-@@ -2366,6 +2366,7 @@ type AnthropicModel struct {
+@@ -2374,6 +2374,7 @@ type AnthropicModel struct {
  	CreatedAt      time.Time       `json:"created_at"`
  	MaxInputTokens *int            `json:"max_input_tokens,omitempty"`
  	MaxTokens      *int            `json:"max_tokens,omitempty"`
@@ -409,7 +422,7 @@ index b9ac947..67ae0e9 100644
  		openaiResponse.Data = append(openaiResponse.Data, openaiModel)
  
 diff --git a/core/providers/openai/openai.go b/core/providers/openai/openai.go
-index 29a1553..7f10687 100644
+index 622472b..a0019a2 100644
 --- a/core/providers/openai/openai.go
 +++ b/core/providers/openai/openai.go
 @@ -118,6 +118,12 @@ func (provider *OpenAIProvider) buildRequestURL(ctx *schemas.BifrostContext, def
@@ -446,10 +459,10 @@ index 29a1553..7f10687 100644
  
  // HandleOpenAIModelRetrieveRequest handles a model retrieve request to OpenAI's API.
 diff --git a/core/providers/openai/types.go b/core/providers/openai/types.go
-index 7ae5f67..b78cb18 100644
+index adb70f4..a7a5b3d 100644
 --- a/core/providers/openai/types.go
 +++ b/core/providers/openai/types.go
-@@ -1680,6 +1680,22 @@ type OpenAIModel struct {
+@@ -1685,6 +1685,22 @@ type OpenAIModel struct {
  	// GROQ specific fields
  	Active        *bool `json:"active,omitempty"`
  	ContextWindow *int  `json:"context_window,omitempty"`
@@ -472,7 +485,7 @@ index 7ae5f67..b78cb18 100644
  }
  
  // OpenAIListModelsResponse represents an OpenAI list models response
-@@ -1699,8 +1715,7 @@ func (response *OpenAIListModelsResponse) UnmarshalJSON(data []byte) error {
+@@ -1704,8 +1720,7 @@ func (response *OpenAIListModelsResponse) UnmarshalJSON(data []byte) error {
  
  	var models []struct {
  		OpenAIModel
@@ -699,7 +712,7 @@ index 0000000..cb82f27
 +	}
 +}
 diff --git a/core/schemas/provider.go b/core/schemas/provider.go
-index 51fc295..b4480bc 100644
+index d5a026d..b289745 100644
 --- a/core/schemas/provider.go
 +++ b/core/schemas/provider.go
 @@ -627,6 +627,7 @@ type CustomProviderConfig struct {
@@ -786,10 +799,10 @@ index 870c412..273fb52 100644
  	retrieved := &schemas.BifrostModelRetrieveResponse{Model: schemas.Model{ID: "anthropic/claude-opus-5"}}
  	mc.EnrichModelRetrieveResponse(retrieved)
 diff --git a/transports/config.schema.json b/transports/config.schema.json
-index d8f41e9..28a348d 100644
+index f8ed3f8..1a4c771 100644
 --- a/transports/config.schema.json
 +++ b/transports/config.schema.json
-@@ -15572,6 +15572,10 @@
+@@ -16866,6 +16866,10 @@
            "type": "boolean",
            "description": "With does_not_send_done_marker, keep reading past finish_reason so the trailing usage-only chunk is collected instead of dropped. Without it the request records zero tokens and zero cost. An upstream that then goes silent ends on network_config.stream_idle_timeout_in_seconds"
          },

@@ -13,13 +13,13 @@
 }:
 
 let
-  version = "2.7.0";
+  version = "2.9.1";
 
   src = fetchFromGitHub {
     owner = "maximhq";
     repo = "bifrost";
     tag = "transports/v${version}";
-    hash = "sha256-kmN3bV5QX1tClb7p7qz6UNOydzBC0tcRZLeNAs0Dt/s=";
+    hash = "sha256-HfHBnBm1sCF5tKL+h7He5UvFIlSv2pEJlRJ7qoRrzZ8=";
   };
 
   # The patch only touches Go code, so the UI is built from the plain source.
@@ -28,7 +28,7 @@ let
     inherit version src;
     sourceRoot = "${src.name}/ui";
 
-    npmDepsHash = "sha256-JtaSXBfz7toZ8gF9Jjq5iveV/b5obQNhA9VvjyvDky0=";
+    npmDepsHash = "sha256-dchF87p7YyNYNWuqb1E/fyVdjQy3q8Glj60UctcXKY4=";
 
     # `build-enterprise` is `vite build` plus a tsc type-check that writes nothing
     # but costs the Pi a lot of time and memory.
@@ -65,9 +65,6 @@ buildGo127Module {
     # A provider's retry hint reaches the client as the standard Retry-After
     # header, not only as the opt-in x-bifrost-retry-after-ms.
     ./retry-after-header.patch
-    # A header_filter_config allowlist set only in config.json was compiled
-    # before the file's client section replaced it, so it never applied.
-    ./client-config-header-matcher.patch
     # GitHub Copilot has no custom provider config to carry a display name, so
     # its catalog entries read like Meridian's ("Claude Opus 5.5" on both).
     ./copilot-display-name.patch
@@ -79,7 +76,7 @@ buildGo127Module {
   # frozen under vendorHash: editing the patch would silently build the old copy.
   # The module proxy holds only third-party code; core is read from the source tree.
   proxyVendor = true;
-  vendorHash = "sha256-lBDdpQjKhS/A62lELx44kPqC5jbUEOm1cACym44l+kg=";
+  vendorHash = "sha256-J0f8PZKkqt86PKAYqmYKJksGenAhOYV78PtdDVB+qf0=";
 
   doCheck = false;
 
