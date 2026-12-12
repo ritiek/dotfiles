@@ -29,7 +29,7 @@ in
   virtualisation.oci-containers.containers."open-archiver" = {
     # Pinned rather than :latest so a docker pull can't silently move us
     # across a schema migration. Bump deliberately.
-    image = "logiclabshq/open-archiver:v0.6.2";
+    image = "logiclabshq/open-archiver:v0.7.0";
     environmentFiles = [
       config.sops.secrets."compose/open-archiver.env".path
     ];
