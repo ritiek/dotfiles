@@ -23,7 +23,7 @@ let
     rootTarget = "docker-compose-pwpush-root.target";
     idleCheckInterval = "*:0/10";  # Every 10 minutes (Password Pusher has multiple services)
     # Custom commands for multi-service stack
-    startCommand = "systemctl start docker-pwpush-db.service docker-pwpush-worker.service docker-pwpush.service";
+    startCommand = "systemctl start docker-pwpush-db.service docker-pwpush.service";
     stopCommand = "systemctl stop docker-compose-pwpush-root.target";
     waitTimeout = 60;  # Password Pusher takes longer to start with database
   };
@@ -37,7 +37,6 @@ in lib.mkMerge [
     restartUnits = [
       "docker-pwpush-db.service"
       "docker-pwpush.service"
-      "docker-pwpush-worker.service"
     ];
   };
 
@@ -88,8 +87,6 @@ in lib.mkMerge [
     # image = "docker.io/pglombardo/pwpush:latest";
     # Using stable for ARM 64 support for now:
     image = "docker.io/pglombardo/pwpush:stable";
-    # 2.x runs a job worker in this container too; pwpush-worker already does.
-    environment.PWP__NO_WORKER = "true";
     environmentFiles = [
       config.sops.secrets."compose/pwpush.env".path
     ];
@@ -125,39 +122,6 @@ in lib.mkMerge [
     ];
     unitConfig.RequiresMountsFor = [
       "${homelabMediaPath}/services/pwpush/settings.yml"
-    ];
-    # Bind to root target
-    partOf = [ "docker-compose-pwpush-root.target" ];
-    wantedBy = [ "docker-compose-pwpush-root.target" ];
-  };
-  virtualisation.oci-containers.containers."pwpush-worker" = {
-    image = "docker.io/pglombardo/pwpush-worker:stable";
-    environmentFiles = [
-      config.sops.secrets."compose/pwpush.env".path
-    ];
-    dependsOn = [
-      "pwpush-db"
-      "pwpush"
-    ];
-    log-driver = "journald";
-    autoStart = false;
-    extraOptions = [
-      "--network-alias=worker"
-      "--network=pwpush_default"
-    ];
-  };
-  systemd.services."docker-pwpush-worker" = {
-    serviceConfig = {
-      Restart = lib.mkOverride 500 "always";
-      RestartMaxDelaySec = lib.mkOverride 500 "1m";
-      RestartSec = lib.mkOverride 500 "100ms";
-      RestartSteps = lib.mkOverride 500 9;
-    };
-    after = [
-      "docker-network-pwpush_default.service"
-    ];
-    requires = [
-      "docker-network-pwpush_default.service"
     ];
     # Bind to root target
     partOf = [ "docker-compose-pwpush-root.target" ];
