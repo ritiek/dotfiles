@@ -14,7 +14,7 @@ in
 
   # Containers
   virtualisation.oci-containers.containers."uptime-kuma" = {
-    image = "louislam/uptime-kuma:2.5.12";
+    image = "louislam/uptime-kuma:2.5.13";
     volumes = [
       "${homelabMediaPath}/services/uptime-kuma:/app/data:rw"
     ];
