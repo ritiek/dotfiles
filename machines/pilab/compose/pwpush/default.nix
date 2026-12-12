@@ -88,6 +88,8 @@ in lib.mkMerge [
     # image = "docker.io/pglombardo/pwpush:latest";
     # Using stable for ARM 64 support for now:
     image = "docker.io/pglombardo/pwpush:stable";
+    # 2.x runs a job worker in this container too; pwpush-worker already does.
+    environment.PWP__NO_WORKER = "true";
     environmentFiles = [
       config.sops.secrets."compose/pwpush.env".path
     ];
