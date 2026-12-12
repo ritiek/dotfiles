@@ -214,9 +214,10 @@ in
   # PCIe switch on the Seeed dual-M.2 HAT. There is NO microSD card.
   #
   #   nvme0n1p1  1.1G  vfat  FIRMWARE          -> /boot/firmware
-  #   nvme0n1p2  618G  btrfs NIXOS_SD          -> / (subvolumes @, @home, @nix,
-  #                                               @docker, @EVERYTHING_ELSE)
-  #   nvme0n1p3  313G  ext4  NIX_BINARY_CACHE
+  #   nvme0n1p2  230G  btrfs NIXOS_SD          -> / (subvolumes @, @home, @nix,
+  #                                               @docker)
+  #   nvme0n1p3  700G  LUKS  EVERYTHING_ELSE   -> unlocked post-boot, see home/ritiek
+  #                                               (btrfs subvolume @EVERYTHING_ELSE)
   #   nvme1n1    1.8T  LUKS  HOMELAB_MEDIA     -> unlocked post-boot, see home/ritiek
   #
   # The label names are historical and misleading: NIXOS_SD and FIRMWARE are on
@@ -237,9 +238,8 @@ in
   # non-deterministic. It is unambiguous today only because nvme1n1 is
   # whole-disk LUKS with no partition table.
   #
-  # NIXOS_SD was converted in place from ext4 with btrfs-convert. @EVERYTHING_ELSE
-  # is deliberately not in fileSystems: a noauto entry would still be pulled in
-  # at boot by the RequiresMountsFor= of the units that gate on that path.
+  # NIXOS_SD was converted in place from ext4 with btrfs-convert, then shrunk
+  # to 230G to make room for EVERYTHING_ELSE.
   fileSystems = let
     # Same mount options as HOMELAB_MEDIA (see homelab-mount in home/ritiek).
     subvol = name: {
@@ -276,20 +276,39 @@ in
     };
   };
 
+  # EVERYTHING_ELSE holds the media stack chocomelt runs
+  # (machines/chocomelt/services/nixarr.nix), databases included, so nothing
+  # on pilab may write to it. mp= keeps it unexported while locked; sync is
+  # the default, spelled out because the databases' fsyncs depend on it.
+  # 100.64.0.11 = chocomelt's tailnet IP.
+  services.nfs.server = {
+    enable = true;
+    exports = ''
+      ${everythingElsePath} 100.64.0.11(rw,sync,no_subtree_check,no_root_squash,mp=${everythingElsePath})
+    '';
+  };
+  # Started by homelab-mount once both drives are unlocked. Running without
+  # them it would hand chocomelt stale file handles; not running at all,
+  # chocomelt's hard mount just waits and carries on once it's back.
+  systemd.services.nfs-server.wantedBy = lib.mkForce [ ];
+
   services.btrfs.autoScrub = {
     enable = true;
     fileSystems = [
       homelabMediaPath
+      everythingElsePath
       "/"
     ];
   };
 
-  # HOMELAB_MEDIA is mounted by homelab-mount, not fileSystems, so the
-  # fstab-driven fstrim service never sees it.
+  # HOMELAB_MEDIA and EVERYTHING_ELSE are mounted by homelab-mount, not
+  # fileSystems, so the fstab-driven fstrim service never sees them.
   systemd.services.fstrim.postStart = ''
-    if ${pkgs.util-linux}/bin/mountpoint -q ${homelabMediaPath}; then
-      ${pkgs.util-linux}/bin/fstrim --verbose ${homelabMediaPath}
-    fi
+    for mp in ${homelabMediaPath} ${everythingElsePath}; do
+      if ${pkgs.util-linux}/bin/mountpoint -q "$mp"; then
+        ${pkgs.util-linux}/bin/fstrim --verbose "$mp"
+      fi
+    done
   '';
 
   # Enables DHCP on each ethernet and wireless interface. In case of scripted networking

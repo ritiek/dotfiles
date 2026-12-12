@@ -8,9 +8,7 @@
     ./home
     ./services-paths.nix
     ./services/restic.nix
-    # Nothing left to sync (see services-paths.nix); lsyncd refuses to start
-    # with zero sources.
-    # ./services/lsyncd.nix
+    ./services/lsyncd.nix
     ./services/homelab-trigger.nix
     # ./services/attic.nix
     # ./services/paperless-ngx.nix
@@ -61,14 +59,16 @@
     # ./compose/karakeep
     ./compose/n8n
     ./compose/transmission
-    ./compose/qbittorrent.nix
-    # Jellyfin moved to chocomelt (machines/chocomelt/services/nixarr.nix).
+    # The *arr stack, Jellyfin and qBittorrent run on chocomelt
+    # (machines/chocomelt/services/nixarr.nix), against EVERYTHING_ELSE
+    # mounted here. These must stay off: they'd open the same databases.
+    # ./compose/qbittorrent.nix
     # ./compose/jellyfin.nix
-    ./compose/radarr.nix
-    ./compose/sonarr.nix
-    ./compose/bazarr.nix
-    ./compose/prowlarr.nix
-    ./compose/jellyseerr.nix
+    # ./compose/radarr.nix
+    # ./compose/sonarr.nix
+    # ./compose/bazarr.nix
+    # ./compose/prowlarr.nix
+    # ./compose/jellyseerr.nix
     ./compose/glances.nix
     ./compose/calibre-web-automated
     ./compose/calibre-web-automated-book-downloader.nix
@@ -107,8 +107,6 @@
       group = "nixbld";
     };
     "yubiluks.env" = {};
-    # homelab-mount (root) unlocks EVERYTHING_ELSE on chocomelt with this.
-    "chocomelt_mediaserver.ssh_key" = {};
   };
 
   nixpkgs.config.allowUnfree = false;
