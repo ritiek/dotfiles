@@ -111,7 +111,7 @@ in
     };
     script = ''
       docker build -t open-design-local:latest - <<'EOF'
-      FROM ghcr.io/nexu-io/od:0.27.1
+      FROM ghcr.io/nexu-io/od:0.27.4
       USER root
       RUN apk add --no-cache libc6-compat
       # OD_ALLOWED_ORIGINS="*" allows every origin/host; grep fails the build
