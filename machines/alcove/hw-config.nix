@@ -11,6 +11,12 @@
 
 let
   ubootCubieA7S = pkgs.callPackage ./uboot-cubie-a7s.nix { };
+  # Same mount options as pilab's NIXOS_SD and HOMELAB_MEDIA.
+  subvol = name: {
+    device = "/dev/disk/by-label/NIXOS_SD";
+    fsType = "btrfs";
+    options = [ "defaults" "noatime" "nodiscard" "noautodefrag" "ssd" "space_cache=v2" "compress-force=zstd:3" "subvol=${name}" ];
+  };
 in
 {
   imports = [
@@ -106,9 +112,18 @@ in
     '';
   };
 
-  fileSystems."/" = lib.mkDefault {
-    device = "/dev/disk/by-label/NIXOS_SD";
-    fsType = "ext4";
+  # NIXOS_SD (sda2, USB SSD) was converted in place from ext4 with
+  # btrfs-convert, after a resize2fs shrink and regrow to gather the
+  # fragmented free space into one region convert could place metadata in.
+  # sd-image.nix also sets fsType = "ext4" for "/".
+  fileSystems."/" = subvol "@" // { fsType = lib.mkForce "btrfs"; };
+  fileSystems."/nix" = subvol "@nix";
+  fileSystems."/home" = subvol "@home";
+  fileSystems."/var/lib/atticd-storage" = subvol "@atticd";
+
+  services.btrfs.autoScrub = {
+    enable = true;
+    fileSystems = [ "/" ];
   };
 
   # /boot lives in the boot/ subdirectory of the microSD card's SECOND
