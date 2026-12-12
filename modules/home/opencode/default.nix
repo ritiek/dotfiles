@@ -200,6 +200,12 @@ in
         Credentials are in `/run/secrets/3proxy.users` on those machines (`user:CL:pass` format).
       - Use `rg` (ripgrep) instead of `grep` and `fd` (fd-find) instead of `find` for searching
         through code and files.
+      - Compress network transfers with zstd whenever possible, e.g.
+        `ssh host 'zstd -3 -T0 -c -q FILE' | zstd -d -q -o FILE`,
+        `tar -c DIR | zstd -T0 | ssh host 'zstd -d | tar -x'`, or
+        `rsync --compress-choice=zstd` when both ends support it. Also consider zstd when
+        short on RAM or disk space: compressed files, tmpfs contents, zram swap, or btrfs
+        mounts with `compress-force=zstd:3` (as the NixOS configs here mount btrfs).
     ''
     + lib.optionalString hasBifrostKey ''
       - `bifrost` is a code-mode MCP gateway: specialized servers sit behind it
