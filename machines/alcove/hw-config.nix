@@ -112,14 +112,20 @@ in
     '';
   };
 
-  # NIXOS_SD (sda2, USB SSD) was converted in place from ext4 with
-  # btrfs-convert, after a resize2fs shrink and regrow to gather the
-  # fragmented free space into one region convert could place metadata in.
+  # NIXOS_SD is a KIOXIA EXCERIA G2 NVMe on the FPC PCIe slot: a fresh
+  # mkfs.btrfs, rsynced from the old ext4 USB SSD. The old SSD was also
+  # converted in place (btrfs-convert after a resize2fs shrink and regrow to
+  # defragment its free space) and is kept as a spare. Never attach both: they
+  # share the label.
   # sd-image.nix also sets fsType = "ext4" for "/".
   fileSystems."/" = subvol "@" // { fsType = lib.mkForce "btrfs"; };
   fileSystems."/nix" = subvol "@nix";
   fileSystems."/home" = subvol "@home";
   fileSystems."/var/lib/atticd-storage" = subvol "@atticd";
+
+  # The NVMe driver is a module (CONFIG_BLK_DEV_NVME=m) and cubie-a7s.nix
+  # turns off the default initrd modules, so the NVMe root needs it named.
+  boot.initrd.availableKernelModules = [ "nvme" ];
 
   services.btrfs.autoScrub = {
     enable = true;
