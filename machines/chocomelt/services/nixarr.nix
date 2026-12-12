@@ -267,6 +267,8 @@ in
   # pilab only exports EVERYTHING_ELSE while homelab-mount has it unlocked, so
   # the mediaserver service below mounts it instead of boot. hard, never soft:
   # the stack's SQLite databases live here, and a soft timeout drops writes.
+  # After tailscaled so shutdown unmounts it while pilab is still reachable,
+  # instead of hanging until the unmount times out.
   fileSystems.${everythingElsePath} = {
     device = "pilab.lion-zebra.ts.net:${everythingElsePath}";
     fsType = "nfs";
@@ -278,6 +280,7 @@ in
       "noauto"
       "_netdev"
       "x-systemd.mount-timeout=30s"
+      "x-systemd.after=tailscaled.service"
     ];
   };
 
