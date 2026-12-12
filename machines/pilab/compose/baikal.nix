@@ -33,7 +33,7 @@ in lib.mkMerge [
 
   # Containers
   virtualisation.oci-containers.containers."baikal" = {
-    image = "ghcr.io/aalmenar/baikal:0.13.0-r4-nginx";
+    image = "ghcr.io/aalmenar/baikal:0.13.1-r1-nginx";
     volumes = [
       "${homelabMediaPath}/services/baikal/config:/var/www/baikal/config:rw"
       "${homelabMediaPath}/services/baikal/data:/var/www/baikal/Specific:rw"
