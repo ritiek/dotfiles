@@ -127,6 +127,25 @@ in
   # turns off the default initrd modules, so the NVMe root needs it named.
   boot.initrd.availableKernelModules = [ "nvme" ];
 
+  # When the initrd gives up (e.g. no root device), keep its journal and
+  # kernel log on the microSD (initrd-log/ at the partition root, next to
+  # boot/) so the failure can be read without a serial console.
+  boot.initrd.systemd.services.save-initrd-log = {
+    wantedBy = [ "emergency.target" ];
+    unitConfig.DefaultDependencies = false;
+    serviceConfig.Type = "oneshot";
+    script = ''
+      mkdir -p /run/sdlog
+      mount -t ext4 /dev/disk/by-label/NIXOS_UNUSED_SD /run/sdlog
+      d=/run/sdlog/initrd-log/$(date +%Y%m%d-%H%M%S)
+      mkdir -p $d
+      journalctl -b --no-pager > $d/journal.txt 2>&1 || true
+      dd if=/dev/kmsg of=$d/kmsg.txt bs=8192 iflag=nonblock status=none || true
+      sync
+      umount /run/sdlog
+    '';
+  };
+
   services.btrfs.autoScrub = {
     enable = true;
     fileSystems = [ "/" ];
