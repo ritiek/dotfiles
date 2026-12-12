@@ -24,7 +24,7 @@ in
 
   # Containers
   virtualisation.oci-containers.containers."atuin" = {
-    image = "ghcr.io/atuinsh/atuin:18.25.1";
+    image = "ghcr.io/atuinsh/atuin:18.27.0";
     environmentFiles = [
       config.sops.secrets."compose/atuin.env".path
     ];
