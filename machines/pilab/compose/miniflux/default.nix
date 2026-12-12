@@ -58,7 +58,7 @@ in
       ];
   };
   virtualisation.oci-containers.containers."miniflux" = {
-    image = "miniflux/miniflux:2.3.5";
+    image = "miniflux/miniflux:2.3.6";
     environmentFiles = [
       config.sops.secrets."compose/miniflux.env".path
     ];
