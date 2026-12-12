@@ -27,7 +27,7 @@ in
 
   # Containers
   virtualisation.oci-containers.containers."n8n" = {
-    image = "docker.n8n.io/n8nio/n8n:2.48.7";
+    image = "docker.n8n.io/n8nio/n8n:2.50.10";
     environmentFiles = [
       config.sops.secrets."compose/n8n.env".path
     ];
@@ -75,7 +75,7 @@ in
     wantedBy = [ "docker-compose-n8n-root.target" ];
   };
   virtualisation.oci-containers.containers."n8n-worker" = {
-    image = "docker.n8n.io/n8nio/n8n:2.48.7";
+    image = "docker.n8n.io/n8nio/n8n:2.50.10";
     environmentFiles = [
       config.sops.secrets."compose/n8n.env".path
     ];
