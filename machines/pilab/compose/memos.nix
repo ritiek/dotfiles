@@ -34,7 +34,7 @@ in lib.mkMerge [
 
   # Containers
   virtualisation.oci-containers.containers."memos" = {
-    image = "neosmemo/memos:26.11.1";
+    image = "neosmemo/memos:26.11.3";
     environment = {
       "MEMOS_INSTANCE_URL" = "http://pilab.lion-zebra.ts.net:5230/";
     };
