@@ -136,7 +136,7 @@ in
   };
 
   virtualisation.oci-containers.containers."tubearchivist" = {
-    image = "bbilly1/tubearchivist:v0.6.0";
+    image = "bbilly1/tubearchivist:v0.6.1";
     # v0.6.0 dropped HOST_UID/HOST_GID and no longer chowns; run as the
     # owner of cache/ and videos/ instead. run.sh now puts the updated
     # yt-dlp on PYTHONPATH itself.
