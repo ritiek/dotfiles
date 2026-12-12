@@ -435,15 +435,18 @@ in
             umount "$mp" || umount -f "$mp"
           fi
 
+          # A failed mount unit would leave the system degraded (and fail any
+          # deploy that lands meanwhile) while pilab simply isn't exporting yet.
           if ! systemctl start ${mountUnit}; then
+            systemctl reset-failed ${mountUnit}
             echo "pilab isn't exporting EVERYTHING_ELSE yet"
             exit 0
           fi
           # Never let the stack create fresh state on an empty or wrong filesystem.
           if [ ! -d "$mp/arr/configs" ] || [ ! -d "$mp/qbittorrent/config" ]; then
-            echo "$mp has no arr/configs or qbittorrent/config, unmounting it again"
+            echo "WARNING: $mp has no arr/configs or qbittorrent/config, unmounting it again"
             systemctl stop ${mountUnit}
-            exit 1
+            exit 0
           fi
 
           # systemd-tmpfiles-setup ran at boot, before the mount, so apply the
@@ -464,8 +467,10 @@ in
 
   systemd.timers.mediaserver = {
     wantedBy = [ "timers.target" ];
+    # OnActiveSec, not OnBootSec: on a deploy the timer would otherwise fire
+    # mid-activation.
     timerConfig = {
-      OnBootSec = "1min";
+      OnActiveSec = "1min";
       OnUnitInactiveSec = "1min";
     };
   };
