@@ -158,7 +158,14 @@
       # merged in (keeping local UI settings) instead of symlinked read-only.
       (symlinkJoin {
         name = "chiaki-ng";
-        paths = [ chiaki-ng ];
+        # shortcut: nanopb_generator.py became a bash wrapper (nixpkgs#598646) that
+        # chiaki runs with python; point it at the real script. Drop once
+        # nixpkgs#599542 lands.
+        paths = [ (chiaki-ng.overrideAttrs (o: {
+          cmakeFlags = o.cmakeFlags ++ [
+            "-DNANOPB_GENERATOR_PY=${nanopb.generator}/bin/.nanopb_generator.py-wrapped"
+          ];
+        })) ];
         nativeBuildInputs = [ makeWrapper ];
         postBuild = ''
           wrapProgram $out/bin/chiaki --unset QT_STYLE_OVERRIDE \
