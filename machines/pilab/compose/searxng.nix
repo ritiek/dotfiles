@@ -40,6 +40,8 @@ in lib.mkMerge [
     environment = {
       "SEARXNG_BASE_URL" = "http://pilab.lion-zebra.ts.net:6040/";
       "SEARXNG_HOSTNAME" = "pilab.lion-zebra.ts.net";
+      # Wikipedia, Wikidata and OSM engines refuse to load without one.
+      "SEARXNG_CONTACT_URL" = "mailto:ritiekmalhotra123@gmail.com";
     };
     volumes = [
       "${homelabMediaPath}/services/searxng/cache:/var/cache/searxng:rw"
