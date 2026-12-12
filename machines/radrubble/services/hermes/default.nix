@@ -8,7 +8,7 @@ let
   # Patch for detail: "auto" on image_url blocks — reduces token bloat from
   # full-resolution image tokenization (25-60x reduction).
   # https://github.com/NousResearch/hermes-agent/issues/13065
-  hermesDetailAutoOverlay = pkgs.callPackage ./patches/detail-auto { };
+  hermesDetailAutoOverlay = pkgs.callPackage ./patches/detail-auto { src = inputs.hermes-agent; };
 
   # GitHub Copilot model-provider plugin (moved out of hermes core).
   githubCopilotPlugin = pkgs.runCommand "github-copilot" { } ''
@@ -397,9 +397,9 @@ in
     # Upstream's flake builds with version 0.0.0, which fails every plugin's
     # requires_hermes check (homeassistant left core and needs >=0.21.5).
     # ponytail: hand-set, bump with the hermes-agent input (locked rev is
-    # v0.22.1 + 23 commits).
+    # v1.0.2 + 397 commits).
     package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
-      version = "0.22.1";
+      version = "1.0.2";
     };
 
     extraDependencyGroups = [ "matrix" "anthropic" ];

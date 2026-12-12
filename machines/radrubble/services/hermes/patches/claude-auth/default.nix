@@ -17,6 +17,7 @@
 
 pkgs.runCommand "hermes-claude-auth" { } ''
   mkdir -p "$out"
-  cp ${./sitecustomize.py} "$out/sitecustomize.py"
+  substitute ${./sitecustomize.py} "$out/sitecustomize.py" \
+    --replace-fail @libopus@ ${pkgs.libopus}
   cp ${./anthropic_billing_bypass.py} "$out/anthropic_billing_bypass.py"
 ''
