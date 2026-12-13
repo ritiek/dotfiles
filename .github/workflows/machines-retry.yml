@@ -1,0 +1,46 @@
+name: machines-retry
+on:
+  workflow_run:
+    workflows: [machines]
+    types: [completed]
+
+# A build that hits its timeout has already pushed everything it finished to
+# Attic (watch-store), so rerunning it substitutes that work and gets further.
+# Reruns failed jobs at most twice (attempts 2 and 3), and only when at least
+# one of them timed out.
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3 &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Rerun failed jobs if a build timed out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # A rerun started with GITHUB_TOKEN may not trigger this workflow
+          # again when it completes, so prefer the PAT for the second retry.
+          PAT: ${{ secrets.GH_TOKEN_FOR_DOTS }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          failed=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure") | .id')
+          for id in $failed; do
+            # `timeout` exits 124 (137 if it had to SIGKILL); the runner's own
+            # 6h limit shows up as "exceeded the maximum execution time".
+            if gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message' \
+              | grep -qE 'exit code (124|137)|exceeded the maximum execution time'; then
+              echo "Job $id timed out; rerunning failed jobs of run $RUN_ID (attempt $ATTEMPT)."
+              GH_TOKEN="${PAT:-$GH_TOKEN}" gh run rerun "$RUN_ID" --failed -R "$GITHUB_REPOSITORY" \
+                || gh run rerun "$RUN_ID" --failed -R "$GITHUB_REPOSITORY"
+              exit 0
+            fi
+          done
+          echo "No failed job timed out; not retrying."
