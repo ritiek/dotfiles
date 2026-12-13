@@ -449,7 +449,14 @@ in
           # systemd-tmpfiles-setup ran at boot, before the mount, so apply the
           # fixups above now. Both nixarr and nixpkgs declare some of the same
           # paths; tmpfiles keeps the first and says so, drop just that notice.
-          systemd-tmpfiles --create 2> >(grep -v ': Duplicate line for path ' >&2) || true
+          tmpfiles() {
+            systemd-tmpfiles --create "$@" 2> >(grep -v ': Duplicate line for path ' >&2) || true
+          }
+          # Only what the stack needs before it starts (api-key groups,
+          # Jellyfin's .mblink library paths) holds it up: the recursive
+          # ownership fixes walk Jellyfin's ~100k artwork files over NFS,
+          # 10-20 minutes, so they run once it's up.
+          tmpfiles --prefix=${config.nixarr.stateDir}/secrets --prefix=${arrConfigs}/jellyfin/data/root
 
           # One unit a minute: started together their startup peaks overlap past
           # the 2GB of RAM and the board thrashes in zram until it stops answering.
@@ -458,7 +465,11 @@ in
             systemctl start "$u" || true
             sleep 60
           done
+
+          tmpfiles
         '';
+        # A run can take half an hour; a deploy shouldn't restart (and wait on) it.
+        restartIfChanged = false;
       };
     };
 
