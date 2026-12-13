@@ -477,6 +477,7 @@ let
       "kmod-usb-net-rndis"
       "kmod-usb-net-cdc-ether"
       "kmod-usb-net-ipheth"
+      "kmod-usb-net-rtl8152"
       "kmod-usb3"
       "kmod-usb-dwc3"
       "kmod-usb-storage"
