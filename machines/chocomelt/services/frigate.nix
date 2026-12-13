@@ -164,6 +164,17 @@ in
           "test_catastrophic_pattern_is_time_bounded"
         ];
       });
+      # keras (frigate dep) -> grain: expects a log line within 0.06 s, which
+      # a loaded build host misses. Not on Hydra for aarch64, so it builds here.
+      pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+        (pyfinal: pyprev: {
+          grain = pyprev.grain.overridePythonAttrs (old: {
+            disabledTests = (old.disabledTests or [ ]) ++ [
+              "test_execution_summary_with_logging"
+            ];
+          });
+        })
+      ];
     })
   ];
 
