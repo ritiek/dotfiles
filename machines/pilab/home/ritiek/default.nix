@@ -1,5 +1,7 @@
-{ config, pkgs, inputs, homelabMediaPath, enableLEDs, yubiluksEnvPath, chocomeltKeyPath, ...}:
+{ config, pkgs, inputs, homelabMediaPath, everythingElsePath, enableLEDs, yubiluksEnvPath, ...}:
 let
+  everythingElseLuksUuid = "675a8b1f-68d0-4edb-add9-a9247ce1c997";
+
   verify-otp = pkgs.writeShellScriptBin "verify-otp" ''
     exec ${pkgs.python3.withPackages (ps: [ ps.pycryptodome ])}/bin/python3 \
       ${./scripts/verify-otp.py} "$@"
@@ -44,24 +46,44 @@ let
         ${homelabMediaPath}
     fi
 
-    # Re-read the TubeArchivist export (mp=${homelabMediaPath}) now that the
-    # drive is mounted, instead of waiting out nfsd's export cache.
-    systemctl restart nfs-server.service
-
-    # EVERYTHING_ELSE lives on chocomelt. Hand it the same passphrase over SSH;
-    # this key's forced command there runs mediaserver-start (unlock, mount,
-    # start the media stack). A failure there must not stop pilab's services.
-    set +x
-    if [ -n "$LUKS_PASSPHRASE" ]; then
-      printf '%s' "$LUKS_PASSPHRASE" | ${pkgs.openssh}/bin/ssh -i ${chocomeltKeyPath} \
-        -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 \
-        ritiek@chocomelt.lion-zebra.ts.net \
-        || echo "homelab-mount: couldn't unlock EVERYTHING_ELSE on chocomelt"
-    else
-      echo "homelab-mount: run mediaserver-start on chocomelt for EVERYTHING_ELSE"
+    # EVERYTHING_ELSE (nvme0n1p3) holds chocomelt's media stack, which mounts
+    # it over NFS once it's exported below. By UUID: the USB drive it was
+    # copied from carries the same LUKS label. A failure here must not stop
+    # pilab's own services.
+    if ! mountpoint -q ${everythingElsePath}; then
+      if [ ! -e /dev/mapper/EVERYTHING_ELSE ]; then
+        set +x
+        if [ -n "$LUKS_PASSPHRASE" ]; then
+          printf '%s' "$LUKS_PASSPHRASE" | cryptsetup open \
+            --allow-discards \
+            /dev/disk/by-uuid/${everythingElseLuksUuid} \
+            EVERYTHING_ELSE \
+            --key-file=-
+        else
+          cryptsetup open \
+            --allow-discards \
+            /dev/disk/by-uuid/${everythingElseLuksUuid} \
+            EVERYTHING_ELSE
+        fi
+        set -x
+      fi
+      mount -o defaults,noatime,nodiscard,noautodefrag,ssd,space_cache=v2,compress-force=zstd:3,subvol=@EVERYTHING_ELSE \
+        /dev/mapper/EVERYTHING_ELSE \
+        ${everythingElsePath} \
+        || echo "homelab-mount: couldn't mount EVERYTHING_ELSE"
     fi
+    set +x
     unset LUKS_PASSPHRASE
     set -x
+
+    # nfs-server isn't started at boot (hw-config.nix): start it now that both
+    # drives are mounted (mp= exports), which also re-reads the exports
+    # instead of waiting out nfsd's export cache.
+    systemctl restart nfs-server.service
+
+    # lsyncd copies the media stack's configs from EVERYTHING_ELSE onto
+    # HOMELAB_MEDIA (services-paths.nix); it needs both mounted.
+    systemctl restart lsyncd.service || echo "homelab-mount: lsyncd didn't start"
 
     ${pkgs.util-linux}/bin/runuser -u ${config.home.username} -- env XDG_RUNTIME_DIR=/run/user/$(id -u ${config.home.username}) ${pkgs.systemd}/bin/systemctl --user stop homelab-media-mount-monitor.service
   '');
@@ -245,17 +267,19 @@ in
       (writeShellScriptBin "homelab-unmount" ''
         set -x
 
-        # Unmount EVERY mountpoint backed by the encrypted device (deepest
+        # Unmount EVERY mountpoint backed by each encrypted device (deepest
         # path first), including bind mounts and any NFS-exported paths. A
         # bare "umount -l ${homelabMediaPath}" leaves those bind mounts
         # referencing the device, so "cryptsetup close" loops forever on
-        # "Device or resource busy". EVERYTHING_ELSE is on chocomelt
-        # (mediaserver-unmount there).
+        # "Device or resource busy".
         #
-        # nfsd pins the exported TubeArchivist videos dir; release it first.
-        systemctl stop nfs-server.service
+        # nfsd pins both exports (TubeArchivist's videos and EVERYTHING_ELSE);
+        # release them first. chocomelt's media stack waits on its hard NFS
+        # mount until homelab-mount exports EVERYTHING_ELSE again. lsyncd
+        # would stop with either drive anyway (BindsTo).
+        systemctl stop nfs-server.service lsyncd.service
 
-        for dev in HOMELAB_MEDIA; do
+        for dev in HOMELAB_MEDIA EVERYTHING_ELSE; do
           mapper="/dev/mapper/$dev"
           [ -e "$mapper" ] || continue
 

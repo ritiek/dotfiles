@@ -1,8 +1,8 @@
 { lib, pkgs, everythingElsePath, ... }:
 
-# Native frigate (nixpkgs module) with the RK3566 NPU detector. Started/stopped
-# with the media stack (unit listed in ./nixarr.nix `units`), not at boot, to
-# keep RAM free. Data stays in the old podman layout on EVERYTHING_ELSE:
+# Native frigate (nixpkgs module) with the RK3566 NPU detector. Started with
+# the rest of the media stack (unit listed in ./nixarr.nix `units`) once
+# EVERYTHING_ELSE is mounted. Data stays in the old podman layout on it:
 # config/ (DB, model cache) and storage/ (clips, recordings, exports).
 let
   dataDir = "${everythingElsePath}/frigate";
@@ -285,7 +285,7 @@ in
   }];
 
   # The podman container ran as root; native frigate runs as `frigate`.
-  # Applied by `mediaserver-mount` re-running systemd-tmpfiles.
+  # Applied by the mediaserver service (./nixarr.nix) re-running systemd-tmpfiles.
   systemd.tmpfiles.settings."frigate-radrubble"."${dataDir}".Z = {
     user = "frigate";
     group = "frigate";
