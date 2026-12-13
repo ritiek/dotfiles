@@ -31,13 +31,14 @@
         url = "postgres://atticd@localhost/atticd?host=/run/postgresql";
       };
       # Time-based GC: delete objects whose created_at AND last_accessed_at
-      # are both older than 7 days (30 days filled alcove's disk during a
-      # fleet-wide flake update). Also runs this same pass once
+      # are both older than 30 days. (It was 7 days while the cache lived on
+      # a 238 GB SSD, which 30 days filled during a fleet-wide flake update;
+      # the 1 TB NVMe has room.) Also runs this same pass once
       # immediately whenever atticd (re)starts, since attic ties the
       # periodic loop's first run to service start.
       garbage-collection = {
         interval = "1d";
-        default-retention-period = "7 days";
+        default-retention-period = "30 days";
       };
       # storage.path deliberately kept OUTSIDE /var/lib/atticd (the default
       # StateDirectory): with ProtectSystem=strict, systemd presents
