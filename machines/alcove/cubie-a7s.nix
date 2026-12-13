@@ -132,24 +132,6 @@ in
   hardware.deviceTree = {
     enable = true;
     filter = "sun60i-a733-cubie-a7s.dtb";
-    # The SoC dtsi allows Gen3 on the FPC PCIe slot. With the NVMe root on an
-    # FPC-to-M.2 adapter the Gen3 link dropped under load ~45 s into boot
-    # ("controller is down; ... CSTS=0xffffffff"). Cap it at Gen2. The base
-    # dtb has no __symbols__, hence target-path instead of &pcie_rc.
-    overlays = [{
-      name = "pcie-gen2";
-      dtsText = ''
-        /dts-v1/;
-        /plugin/;
-        / {
-          compatible = "radxa,cubie-a7s";
-          fragment@0 {
-            target-path = "/soc@3000000/pcie@6000000";
-            __overlay__ { max-link-speed = <2>; };
-          };
-        };
-      '';
-    }];
   };
 
   # NixOS's default initrd module-closure computation pulls in a large

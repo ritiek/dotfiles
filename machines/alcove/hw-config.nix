@@ -113,7 +113,9 @@ in
   };
 
   # NIXOS_SD is a KIOXIA EXCERIA G2 NVMe on the FPC PCIe slot: a fresh
-  # mkfs.btrfs, rsynced from the old ext4 USB SSD. The old SSD was also
+  # mkfs.btrfs, rsynced from the old ext4 USB SSD. It needs the 5.1 V/5 A
+  # Pi 5 power supply: on weaker supplies it drops off the bus under load
+  # ("controller is down; ... CSTS=0xffffffff"). The old SSD was also
   # converted in place (btrfs-convert after a resize2fs shrink and regrow to
   # defragment its free space) and is kept as a spare. Never attach both: they
   # share the label.
