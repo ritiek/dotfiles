@@ -389,6 +389,8 @@ let
       pkgs.runCommandLocal "switchwrt-files-dhcp" { } ''
         mkdir -p $out
         cp -a ${./files}/. $out/
+        # cp -a keeps the store's read-only dir modes; install needs to write.
+        chmod -R u+w $out
         install -Dm755 ${./files-pppoe/99-uplink-pppoe} \
           $out/usr/sbin/switchwrt-uplink-pppoe
       ''
@@ -396,6 +398,7 @@ let
       pkgs.runCommandLocal "switchwrt-files-pppoe" { } ''
         mkdir -p $out
         cp -a ${./files}/. $out/
+        chmod -R u+w $out
         install -Dm755 ${./files-pppoe/99-uplink-pppoe} \
           $out/etc/uci-defaults/99-uplink-pppoe
         install -Dm755 ${./files-pppoe/99-uplink-pppoe} \
