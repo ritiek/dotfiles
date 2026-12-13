@@ -50,7 +50,6 @@
     }
   ];
 
-  boot.initrd.systemd.enable = true;
   boot.initrd.systemd.root = "gpt-auto";
   boot.initrd.systemd.tpm2.enable = false;
 
@@ -94,4 +93,7 @@
   };
 
   matthew-hardware.image.repart.format = "btrfs";
+  # nixpkgs now only defines system.build.image when image.repart.enable is
+  # set, which matthew-hardware doesn't do yet. Drop once it does.
+  image.repart.enable = true;
 }
