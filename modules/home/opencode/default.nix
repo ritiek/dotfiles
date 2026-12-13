@@ -206,6 +206,10 @@ in
         `rsync --compress-choice=zstd` when both ends support it. Also consider zstd when
         short on RAM or disk space: compressed files, tmpfs contents, zram swap, or btrfs
         mounts with `compress-force=zstd:3` (as the NixOS configs here mount btrfs).
+      - Other agents may be working in the same repository or on related things (other repos,
+        machines, services) at the same time. Respect their work: do not revert, overwrite,
+        reformat, stash, commit, or delete changes you did not make, and leave unfamiliar
+        uncommitted changes alone. If their work conflicts with yours, stop and ask.
     ''
     + lib.optionalString hasBifrostKey ''
       - `bifrost` is a code-mode MCP gateway: specialized servers sit behind it
