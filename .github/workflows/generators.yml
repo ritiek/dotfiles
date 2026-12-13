@@ -14,7 +14,7 @@ jobs:
     outputs:
       should_run: ${{ steps.decide.outputs.should_run }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: decide
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,11 +42,26 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
 
       - name: "Build: .#minimal-iso"
         run: |
@@ -93,7 +108,7 @@ jobs:
   #     #   with:
   #     #     swap-size-gb: 10
   #     - name: Clone Repository
-  #       uses: actions/checkout@v4
+  #       uses: actions/checkout@v7
   #     - name: Install Nix
   #       uses: DeterminateSystems/nix-installer-action@main
   #     - name: Setup Nix Cache
@@ -130,11 +145,26 @@ jobs:
           sudo chmod 0755 /nix
           sudo mount --bind /mnt/nix /nix
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
 
       - name: "Build: .#pilab-sd"
         run: |
@@ -167,11 +197,26 @@ jobs:
           sudo chmod 0755 /nix
           sudo mount --bind /mnt/nix /nix
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
 
       - name: "Build: .#keyberry-sd"
         run: |
@@ -186,11 +231,26 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
 
       - name: "Build: .#zerostash-sd"
         run: |
@@ -205,11 +265,26 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
 
       - name: "Build: .#zerokvm-sd"
         run: |
@@ -224,11 +299,26 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
 
       - name: "Build: .#radrubble-sd"
         run: |
@@ -243,11 +333,26 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
 
       - name: "Build: .#mangoshake-sd"
         run: |
@@ -262,12 +367,27 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
-      - name: "Build: .#minimachine-minimal-sd"
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
+
+      - name: "Build: .#minimachine-minimal-x86_64-sd"
         run: |
-          timeout -k 300 17400 nix build .#minimachine-minimal-sd
+          timeout -k 300 17400 nix build .#minimachine-minimal-x86_64-sd

@@ -20,6 +20,10 @@ on:
 #   --create-cache attic-action \
 #   --configure-cache attic-action \
 #   --configure-cache-retention attic-action
+#
+# `attic watch-store` pushes each path as soon as it's built, so finished work
+# survives a build timeout or a failed end-of-job push. attic-action's post
+# step then pushes whatever watch-store missed.
 
 jobs:
   check:
@@ -30,7 +34,7 @@ jobs:
     outputs:
       should_run: ${{ steps.decide.outputs.should_run }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: decide
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,44 +61,35 @@ jobs:
       id-token: "write"
       contents: "read"
     steps:
-      # - name: Maximize build space
-      #   uses: AdityaGarg8/remove-unwanted-software@v4.1
-      #   with:
-      #     remove-dotnet: 'true'
-      #     remove-android: 'true'
-      #     remove-haskell: 'true'
-      #     remove-codeql: 'true'
-      #     remove-docker-images: 'true'
-      #
-      # Filesystem on /mnt for some reason has more space on GitHub action
-      # runner than /
-      - name: Bind mount /nix
-        run: |
-          sudo mkdir /mnt/nix /nix
-          sudo chmod 0755 /nix
-          sudo mount --bind /mnt/nix /nix
-      # - name: Set swap space
-      #   uses: pierotofy/set-swap-space@master
-      #   with:
-      #     swap-size-gb: 10
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
       - name: Setup Attic cache
-        uses: ritiek/attic-action@main
+        uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
-          create: true
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
 
       - name: "Build: .#mishy"
         run: |
           timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.mishy.config.system.build.toplevel 2>&1 | tee /tmp/build.log; exit ${PIPESTATUS[0]}
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
 
       - name: Notify Matrix on failure
         if: failure()
@@ -131,23 +126,34 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
       - name: Setup Attic cache
-        uses: ritiek/attic-action@main
+        uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
-          create: true
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
 
       - name: "Build: .#pilab"
         run: |
           timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.pilab.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
 
   clawsiecats:
     needs: check
@@ -157,39 +163,25 @@ jobs:
       id-token: "write"
       contents: "read"
     steps:
-      - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v4.1
-        with:
-          remove-dotnet: 'true'
-          remove-android: 'true'
-          remove-haskell: 'true'
-          remove-codeql: 'true'
-          remove-docker-images: 'true'
-      # Filesystem on /mnt for some reason has more space on GitHub action
-      # runner than /
-      - name: Bind mount /nix
-        run: |
-          sudo mkdir /mnt/nix /nix
-          sudo chmod 0755 /nix
-          sudo mount --bind /mnt/nix /nix
-      # - name: Set swap space
-      #   uses: pierotofy/set-swap-space@master
-      #   with:
-      #     swap-size-gb: 10
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
       - name: Setup Attic cache
-        uses: ritiek/attic-action@main
+        uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
-          create: true
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
 
       - name: "Build: .#clawsiecats-minimal"
         run: |
@@ -201,6 +193,12 @@ jobs:
         run: |
           timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.clawsiecats-luks.config.system.build.toplevel
 
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
+
   keyberry:
     needs: check
     if: needs.check.outputs.should_run == 'true'
@@ -210,23 +208,34 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
       - name: Setup Attic cache
-        uses: ritiek/attic-action@main
+        uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
-          create: true
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
 
       - name: "Build: .#keyberry"
         run: |
           timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.keyberry.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
 
   rig:
     needs: check
@@ -236,29 +245,35 @@ jobs:
       id-token: "write"
       contents: "read"
     steps:
-      - name: Bind mount /nix
-        run: |
-          sudo mkdir /mnt/nix /nix
-          sudo chmod 0755 /nix
-          sudo mount --bind /mnt/nix /nix
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
       - name: Setup Attic cache
-        uses: ritiek/attic-action@main
+        uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
-          create: true
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
 
       - name: "Build: .#rig"
         run: |
           timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.rig.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
 
   zerostash:
     needs: check
@@ -269,23 +284,34 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
       - name: Setup Attic cache
-        uses: ritiek/attic-action@main
+        uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
-          create: true
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
 
       - name: "Build: .#zerostash"
         run: |
           timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.zerostash.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
 
   zerokvm:
     needs: check
@@ -296,23 +322,34 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
       - name: Setup Attic cache
-        uses: ritiek/attic-action@main
+        uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
-          create: true
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
 
       - name: "Build: .#zerokvm"
         run: |
           timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.zerokvm.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
 
   radrubble:
     needs: check
@@ -323,23 +360,34 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
       - name: Setup Attic cache
-        uses: ritiek/attic-action@main
+        uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
-          create: true
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
 
       - name: "Build: .#radrubble"
         run: |
           timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.radrubble.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
 
   minimachine:
     needs: check
@@ -349,29 +397,35 @@ jobs:
       id-token: "write"
       contents: "read"
     steps:
-      - name: Bind mount /nix
-        run: |
-          sudo mkdir /mnt/nix /nix
-          sudo chmod 0755 /nix
-          sudo mount --bind /mnt/nix /nix
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
       - name: Setup Attic cache
-        uses: ritiek/attic-action@main
+        uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
-          create: true
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
 
       - name: "Build: .#minimachine-minimal-x86_64"
         run: |
           timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.minimachine-minimal-x86_64.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
 
   mangoshake:
     needs: check
@@ -382,20 +436,31 @@ jobs:
       contents: "read"
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
       - name: Setup Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
 
       - name: Setup Attic cache
-        uses: ritiek/attic-action@main
+        uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
-          create: true
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
 
       - name: "Build: .#mangoshake"
         run: |
           timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.mangoshake.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true

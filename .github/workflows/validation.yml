@@ -20,7 +20,7 @@ jobs:
           sudo dpkg -i /tmp/sops_latest.deb
           sudo apt-get install -f -y
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Validate specified public keys
         run: |
           sops updatekeys -y $(find . -name "secrets.yaml" -o -name "stack.env")
@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Scan for secrets
@@ -64,7 +64,7 @@ jobs:
   #       with:
   #         extra_nix_config: "extra-platforms = aarch64-linux"
   #     - name: Clone Repository
-  #       uses: actions/checkout@v4
+  #       uses: actions/checkout@v7
   #     - name: Nix flake check
   #       run: |
   #         # nix flake check --all-systems
