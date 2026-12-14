@@ -122,6 +122,8 @@ in
             # Mullvad
             "194.242.2.2"
             "2a07:e340::2"
+            # Cloudflare
+            "1.1.1.1"
           ];
           base_domain = "lion-zebra.ts.net";
         };
