@@ -222,6 +222,59 @@ jobs:
         run: |
           timeout -k 300 17400 nix build .#keyberry-sd
 
+  switchwrt:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Maximize build space
+        uses: AdityaGarg8/remove-unwanted-software@v5
+        with:
+          verbose: 'true'
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+          remove-large-packages: 'true'
+          remove-cached-tools: 'true'
+          remove-swapfile: 'true'
+      # Derivations are built under /tmp
+      - name: Bind mount /tmp
+        run: |
+          sudo mkdir /mnt/nix /nix
+          sudo chmod 0755 /nix
+          sudo mount --bind /mnt/nix /nix
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
+
+      # The whole OpenWrt buildroot is one derivation, so a timeout keeps
+      # nothing for a retry; give it all but the ~25 min the post-step push
+      # of its output needs within the 6 h job limit.
+      - name: "Build: .#switchwrt-sd"
+        run: |
+          timeout -k 300 19800 nix build .#switchwrt-sd
+
   zerostash:
     needs: check
     if: needs.check.outputs.should_run == 'true'
