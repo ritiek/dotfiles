@@ -1,9 +1,8 @@
 { config, pkgs, lib, inputs, ... }:
 
 let
-  # In-process Claude Code OAuth billing bypass (replaces the meridian proxy).
-  # Store dir holds sitecustomize.py + anthropic_billing_bypass.py.
-  hermesClaudeAuth = pkgs.callPackage ./patches/claude-auth { };
+  # sitecustomize.py: detail-auto overlay loader + context-limit guard.
+  hermesSitecustomize = pkgs.callPackage ./patches/sitecustomize { };
 
   # Patch for detail: "auto" on image_url blocks — reduces token bloat from
   # full-resolution image tokenization (25-60x reduction).
@@ -33,14 +32,12 @@ let
         config.systemd.services.hermes-agent.serviceConfig.ExecStart);
 
   # Interactive `hermes` wrapper: sets HERMES_HOME (share gateway state) and
-  # the bypass env vars (PYTHONPATH + HERMES_PATCHES_DIR) so the TUI routes
-  # through the Claude Code subscription just like the gateway service does,
-  # then execs the dep-complete CLI. Scoped to hermes only -- does NOT pollute
-  # other Python tools the way a global PYTHONPATH would.
+  # PYTHONPATH (sitecustomize, as the gateway service has), then execs the
+  # dep-complete CLI. Scoped to hermes only -- does NOT pollute other Python
+  # tools the way a global PYTHONPATH would.
   hermesWrapped = pkgs.writeShellScriptBin "hermes" ''
     export HERMES_HOME=/var/lib/hermes/.hermes
-    export PYTHONPATH=${hermesClaudeAuth}
-    export HERMES_PATCHES_DIR=${hermesClaudeAuth}
+    export PYTHONPATH=${hermesSitecustomize}
     exec ${hermesEnvCli} "$@"
   '';
 
@@ -177,14 +174,12 @@ in
 
   # The wrapper is the sole `hermes` on PATH (we do NOT use the module's
   # addToSystemPackages CLI, which would shadow this wrapper and skip the
-  # billing bypass). Export HERMES_HOME system-wide so non-hermes tooling and
+  # sitecustomize). Export HERMES_HOME system-wide so non-hermes tooling and
   # already-correct shells still see it.
   environment.systemPackages = [ hermesWrapped pkgs.libopus ];
   environment.variables.HERMES_HOME = "/var/lib/hermes/.hermes";
 
-  # Inject the bypass at the Python interpreter level:
-  #   PYTHONPATH         -> so sitecustomize.py runs at interpreter startup
-  #   HERMES_PATCHES_DIR -> so the import hook finds anthropic_billing_bypass.py
+  # PYTHONPATH -> so sitecustomize.py runs at interpreter startup.
   # Scoped to the gateway service only (a global PYTHONPATH would inject this
   # into every Python program on the system).
   systemd.services.hermes-agent.environment = {
@@ -192,8 +187,7 @@ in
     # edgeTtsPython must match hermes' interpreter (pm/lock.json in hermes-agent).
     # Not ~/.hermes/local-packages: its CPython 3.12 pydantic_core etc. shadowed
     # the venv's and broke the dashboard on hermes 1.0.2 (3.14).
-    PYTHONPATH = "${hermesClaudeAuth}:${edgeTtsPython}/${edgeTtsPython.sitePackages}";
-    HERMES_PATCHES_DIR = "${hermesClaudeAuth}";
+    PYTHONPATH = "${hermesSitecustomize}:${edgeTtsPython}/${edgeTtsPython.sitePackages}";
     # ffmpeg required for TTS (Edge TTS audio conversion).
     # claude-code: hermes sends `claude --version` as the OAuth client version
     # (falls back to 2.1.74 if not found); Opus 5.5 needs >= 2.1.280.

@@ -13,7 +13,7 @@
 # they always match the installed hermes; --replace-fail breaks the build when
 # upstream moves an injection point.
 #
-# Loaded via MetaPathFinder in sitecustomize.py (patches/claude-auth/), keyed off
+# Loaded via MetaPathFinder in sitecustomize.py (patches/sitecustomize/), keyed off
 # the HERMES_DETAIL_AUTO_OVERLAY_DIR env var set in the service definition.
 { pkgs, src }:
 
