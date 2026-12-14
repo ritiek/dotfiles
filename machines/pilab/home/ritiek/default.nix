@@ -148,11 +148,11 @@ let
       systemctl start autostart-manyfold.service
       systemctl start autostart-linkding.service
       systemctl start docker-open-archiver.service
-       systemctl start docker-open-design.service
-       systemctl start docker-meridian-proxy.service
-       systemctl start docker-bifrost.service
-       systemctl start docker-ryot.service
-       # systemctl start docker-audiomuse-ai-flask-app.service docker-audiomuse-ai-worker-instance.service
+      systemctl start docker-open-design.service
+      systemctl start docker-meridian-proxy.service
+      systemctl start docker-bifrost.service
+      systemctl start docker-ryot.service
+      # systemctl start docker-audiomuse-ai-flask-app.service docker-audiomuse-ai-worker-instance.service
       systemctl start autostart-grampsweb.service
       systemctl start autostart-readeck.service
       # systemctl start docker-kopia.service
