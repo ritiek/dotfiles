@@ -190,7 +190,9 @@ in
   systemd.services.hermes-agent.environment = {
     HERMES_DETAIL_AUTO_OVERLAY_DIR = "${hermesDetailAutoOverlay}";
     # edgeTtsPython must match hermes' interpreter (pm/lock.json in hermes-agent).
-    PYTHONPATH = "${hermesClaudeAuth}:${edgeTtsPython}/${edgeTtsPython.sitePackages}:/var/lib/hermes/.hermes/local-packages";
+    # Not ~/.hermes/local-packages: its CPython 3.12 pydantic_core etc. shadowed
+    # the venv's and broke the dashboard on hermes 1.0.2 (3.14).
+    PYTHONPATH = "${hermesClaudeAuth}:${edgeTtsPython}/${edgeTtsPython.sitePackages}";
     HERMES_PATCHES_DIR = "${hermesClaudeAuth}";
     # ffmpeg required for TTS (Edge TTS audio conversion).
     # claude-code: hermes sends `claude --version` as the OAuth client version
