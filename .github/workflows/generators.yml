@@ -268,12 +268,22 @@ jobs:
             \.iso$
             -image$
 
+      # nix-openwrt builds inside a bubblewrap FHS env, which needs
+      # unprivileged user namespaces; Ubuntu 24.04 blocks them via AppArmor
+      # ("bwrap: setting up uid map: Permission denied").
+      - name: Allow unprivileged user namespaces
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       # The whole OpenWrt buildroot is one derivation, so a timeout keeps
       # nothing for a retry; give it all but the ~25 min the post-step push
-      # of its output needs within the 6 h job limit.
+      # of its output needs within the 6 h job limit.  Substitute from
+      # cache.nixos.org only: the 5.3 GB openwrt-downloads bundle takes
+      # ~80 min out of Attic (alcove's uplink) but ~20 min to fetch upstream.
       - name: "Build: .#switchwrt-sd"
         run: |
-          timeout -k 300 19800 nix build .#switchwrt-sd
+          nix config show substituters
+          timeout -k 300 19800 nix build --option substituters https://cache.nixos.org .#switchwrt-sd
 
   zerostash:
     needs: check
