@@ -58,12 +58,6 @@ in
     ];
     log-driver = "journald";
     autoStart = false;
-    # dependsOn only wires up other oci-containers.containers entries;
-    # the image-build step is a plain systemd oneshot, so it's added to
-    # after/requires below instead.
-    dependsOn = [
-      "open-design-vela-install"
-    ];
     extraOptions = [
       "--network-alias=open-design"
       "--network=open-design_open-design-net"
@@ -90,9 +84,12 @@ in
     ];
     requires = [
       "docker-network-open-design_open-design-net.service"
-      "docker-open-design-vela-install.service"
       "open-design-image-build.service"
     ];
+    # Wants, not Requires: the vela reinstall fetches from npm on every start
+    # and can outlast its timeout under load; the copy already in the volume
+    # works, so open-design shouldn't fail with it.
+    wants = [ "docker-open-design-vela-install.service" ];
     unitConfig.RequiresMountsFor = [
       "${homelabMediaPath}/services/open-design/data"
     ];
