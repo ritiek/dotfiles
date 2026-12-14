@@ -282,6 +282,11 @@ let
       # SPI NOR as /dev/mtd0 (switchboard's spi-nor-overlay.dts, in-tree).
       "target/linux/sunxi/patches-6.18/817-arm64-dts-cubie-a5e-enable-spi-nor.patch" =
         ./patches/817-arm64-dts-cubie-a5e-enable-spi-nor.patch;
+      # U-Boot 2026.04's pylibfdt uses Python 2 C API names that SWIG 4.5
+      # (nixpkgs, via nix-openwrt following our nixpkgs) no longer aliases.
+      # Drop once uboot-sunxi moves to >= 2026.10, which has the same fix.
+      "package/boot/uboot-sunxi/patches/010-pylibfdt-fix-build-with-swig-4.5.patch" =
+        ./patches/010-pylibfdt-fix-build-with-swig-4.5.patch;
       # NOTE: files/ deliberately does NOT appear in this attribute.
       # Everything here is spliced into the *full build's* postPatch as a
       # content-addressed store path (see CONFIG_IB above), so listing a
