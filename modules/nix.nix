@@ -17,7 +17,8 @@ in
     ];
     # Fallback to building from source when cache server is not accessible.
     fallback = true;
-    connect-timeout = 3;
+    # 3s made busy hosts miss the cache and compile (a 4h kernel build) instead.
+    connect-timeout = 15;
     # Let remote builders fetch derivation dependencies from cache configured
     # on remote builders.
     builders-use-substitutes = true;
