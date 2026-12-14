@@ -277,13 +277,13 @@ jobs:
 
       # The whole OpenWrt buildroot is one derivation, so a timeout keeps
       # nothing for a retry; give it all but the ~25 min the post-step push
-      # of its output needs within the 6 h job limit.  Substitute from
-      # cache.nixos.org only: the 5.3 GB openwrt-downloads bundle takes
-      # ~80 min out of Attic (alcove's uplink) but ~20 min to fetch upstream.
+      # of its output needs within the 6 h job limit.  The 5.3 GB
+      # openwrt-downloads bundle must come from Attic (~80 min over alcove's
+      # uplink): fetching it afresh is not reproducible (locally generated
+      # vendor/git tarballs) and misses the pinned downloadsHash.
       - name: "Build: .#switchwrt-sd"
         run: |
-          nix config show substituters
-          timeout -k 300 19800 nix build --option substituters https://cache.nixos.org .#switchwrt-sd
+          timeout -k 300 19800 nix build .#switchwrt-sd
 
   zerostash:
     needs: check
