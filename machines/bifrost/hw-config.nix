@@ -98,4 +98,8 @@
   # nixpkgs now only defines system.build.image when image.repart.enable is
   # set, which matthew-hardware doesn't do yet. Drop once it does.
   image.repart.enable = true;
+
+  # nixos-generate-config pulls in bcachefs-tools, whose armv6l cross build
+  # needs clang/compiler-rt, which fails to cross-compile. Never run here anyway.
+  system.tools.nixos-generate-config.enable = false;
 }
