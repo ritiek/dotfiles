@@ -276,9 +276,10 @@
     };
 
     # Declarative OpenWrt image builder for switchwrt (Radxa Cubie A5E);
-    # see machines/switchwrt/image.nix.
+    # see machines/switchwrt/image.nix.  Our fork: prefetches Go modules for
+    # the outermost go.mod (upstream picks netbird's nested one first).
     nix-openwrt = {
-      url = "github:ayles/nix-openwrt";
+      url = "github:ritiek/nix-openwrt";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

@@ -1116,15 +1116,15 @@
         ]
       },
       "locked": {
-        "lastModified": 1793428405,
-        "narHash": "sha256-5hCPlZ0X5hQbXvfCR++H81nWxw7P2YC3IbK9r+JKnXI=",
-        "owner": "ayles",
+        "lastModified": 1797348710,
+        "narHash": "sha256-SbOW3kCX4uv7QIxuh36eTMUWhRC+D/eDuhmUHSQzvOg=",
+        "owner": "ritiek",
         "repo": "nix-openwrt",
-        "rev": "842d9e5f906a869de374e3ad5538a73608710471",
+        "rev": "8d3490d3b6ea1ebac33d07dd864e1466356a6835",
         "type": "github"
       },
       "original": {
-        "owner": "ayles",
+        "owner": "ritiek",
         "repo": "nix-openwrt",
         "type": "github"
       }
