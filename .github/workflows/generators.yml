@@ -283,7 +283,7 @@ jobs:
       # vendor/git tarballs) and misses the pinned downloadsHash.
       - name: "Build: .#switchwrt-sd"
         run: |
-          timeout -k 300 19800 nix build .#switchwrt-sd
+          timeout -k 300 19800 nix build -L .#switchwrt-sd
 
   zerostash:
     needs: check
