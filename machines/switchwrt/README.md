@@ -199,6 +199,12 @@ AP. On any failure it rolls back to DHCP and lets the ONT be the router again.
   scoped rules on the next upgrade, not between upgrades.
 - Dynamic B uses a 5 min house DHCP lease, so clients re-lease quickly after a
   fallback instead of keeping a dead `192.168.2.250` gateway for 12 h.
+- Clients that leased from the ONT during State A keep gateway `192.168.2.1`
+  after the upgrade (the ONT gives static reservations an infinite lease and
+  dynamic ones 7200 s). After a verified B the helper adds a runtime default
+  route on the ONT via `192.168.2.250`, so `.1` forwards those clients through
+  switchwrt; `ont_undo` removes it. An ONT reboot clears the route with B and
+  the next upgrade re-adds it.
 - Logs: `logread -e ont-uplink`. Manual run (detached, or the watchdog dies
   with the ssh session):
   `ssh root@<lease> 'setsid /usr/sbin/switchwrt-ont-uplink'`.
@@ -323,6 +329,14 @@ reload_config && ifup wan
   derives the device from `network.house.device`). P5 now does this in
   `verify_b` and checks the generated `dhcp-range=set:house`.
   Evidence: `evidence/wan-no-internet-2026-12-05.md` in the XC220 project.
+- **A device still has default gateway `192.168.2.1` after an ONT reboot.**
+  The ONT gave it a lease during the State A window; its static reservations
+  (e.g. pilab `.8`) get an infinite lease (`dhcp_lease_time = 4294967295`), so
+  the client never renews against `.250`. The helper's runtime ONT default
+  route via `192.168.2.250` makes `.1` forward it anyway. Check the ONT
+  `route -n` for `0.0.0.0 192.168.2.250 ... br0`; if missing, restart the
+  helper (or `nmcli connection up` on the client as a temporary workaround).
+  Evidence: `evidence/stale-ont-dhcp-lease-2026-12-15.md` in the XC220 project.
 - **Wi-Fi clients have an IP but no internet (macOS/Android only).** This is
   the `95-adguardhome-dns` layer: moving dnsmasq to `port=5354` stops it from
   auto-advertising itself as the DHCP DNS server, and OpenWrt's init script only

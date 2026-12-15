@@ -339,6 +339,28 @@ ont_upgrade() {
 	return 0
 }
 
+# Clients that leased from the ONT during State A keep gateway .1 after the
+# upgrade; the ONT gives its static reservations an infinite lease and dynamic
+# ones 7200 s.  In B the ONT has no WAN, so let .1 forward to switchwrt.
+# Runtime-only: an ONT reboot drops it along with the rest of B.
+ont_stale_gateway_route_add() {
+	local out
+
+	port_open 1023 || {
+		log "ONT: cannot add stale-client route (no root shell)"
+		return 1
+	}
+	ont_sh 'route del default 2>/dev/null' \
+		'route add default gw 192.168.2.250 dev br0' >/dev/null
+	out=$(ont_sh 'route -n')
+	echo "$out" | grep -q '^0\.0\.0\.0.*192\.168\.2\.250' || {
+		log "ONT: stale-client route via 192.168.2.250 was not installed"
+		return 1
+	}
+	log "ONT: stale .1 clients forward via 192.168.2.250"
+	return 0
+}
+
 # Best-effort reverse of the ONT half.  If this works the ONT re-dials PPPoE
 # and serves DHCP again without a reboot.
 ont_undo() {
@@ -346,6 +368,9 @@ ont_undo() {
 		log "ONT: root shell closed; nothing to undo"
 		return 0
 	}
+
+	log "ONT: removing stale-client default route"
+	ont_sh 'route del default gw 192.168.2.250 dev br0 2>/dev/null' >/dev/null
 
 	log "ONT: removing ebtables isolation"
 	ont_ebtables_del >/dev/null
@@ -587,6 +612,7 @@ main() {
 			if verify_b; then
 				log "State B healthy"
 				touch "$MARKER"
+				ont_stale_gateway_route_add
 				watchdog
 				exit 0
 			fi
@@ -603,6 +629,7 @@ main() {
 			if wait_pppoe 60 && verify_b; then
 				log "State B rebuilt"
 				touch "$MARKER"
+				ont_stale_gateway_route_add
 				watchdog
 				exit 0
 			fi
@@ -635,6 +662,7 @@ main() {
 	fi
 	if wait_pppoe 60 && verify_b; then
 		touch "$MARKER"
+		ont_stale_gateway_route_add
 		log "upgraded to State B; watchdog running"
 		watchdog
 		exit 0
