@@ -278,9 +278,8 @@ jobs:
       # The whole OpenWrt buildroot is one derivation, so a timeout keeps
       # nothing for a retry; give it all but the ~25 min the post-step push
       # of its output needs within the 6 h job limit.  The 5.3 GB
-      # openwrt-downloads bundle must come from Attic (~80 min over alcove's
-      # uplink): fetching it afresh is not reproducible (locally generated
-      # vendor/git tarballs) and misses the pinned downloadsHash.
+      # openwrt-downloads bundle comes from Attic when present (~15-80 min
+      # over alcove's uplink), otherwise it is fetched upstream (~10 min).
       - name: "Build: .#switchwrt-sd"
         run: |
           timeout -k 300 19800 nix build -L .#switchwrt-sd
