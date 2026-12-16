@@ -210,6 +210,14 @@ in
         machines, services) at the same time. Respect their work: do not revert, overwrite,
         reformat, stash, commit, or delete changes you did not make, and leave unfamiliar
         uncommitted changes alone. If their work conflicts with yours, stop and ask.
+      - For heavy NixOS builds in the dotfiles repo (ritiek/dotfiles, e.g. /etc/nixos) such as
+        kernels, browsers or other big compiles, offload to GitHub Actions instead of building
+        locally: `git add` only the files you changed, commit, `git push`, then trigger
+        `gh workflow run machines.yml --ref <branch>` and follow it with `gh run watch`.
+        It builds every machine's toplevel (x86_64 and aarch64 runners) and pushes each path to
+        alcove's attic cache (`attic-action`, already a substituter on all machines), so once it
+        finishes the local `nixos-rebuild`/`deploy` mostly substitutes instead of compiling.
+        Timed-out jobs are retried automatically and keep finished work in the cache.
     ''
     + lib.optionalString hasBifrostKey ''
       - `bifrost` is a code-mode MCP gateway: specialized servers sit behind it
