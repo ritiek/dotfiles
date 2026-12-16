@@ -1,0 +1,5 @@
+# Software flow offloading: established TCP/UDP flows skip the firewall and
+# routing path through an nftables flowtable. Measured LAN host -> switchwrt
+# -> usb0 -> alcove: 747 -> 920 Mbit/s, and 549 -> 710 Mbit/s the other way.
+uci -q set firewall.@defaults[0].flow_offloading='1'
+uci commit firewall
