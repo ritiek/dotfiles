@@ -1,0 +1,24 @@
+#!/bin/sh
+# alcove's USB gadget (g_ether/g_ncm) on the USB 3 port, as a routed LAN-side
+# link: switchwrt 10.0.0.1/24, alcove 10.0.0.3 (static, its default route
+# points here). alcove sets a globally administered host MAC, so usbnet names
+# the link eth2 instead of usb0, which stays the phone-tethering WAN
+# (97-usbtether-uplink).
+uci -q get network.alcove >/dev/null 2>&1 || uci set network.alcove=interface
+uci set network.alcove.proto='static'
+uci set network.alcove.device='eth2'
+uci set network.alcove.ipaddr='10.0.0.1'
+uci set network.alcove.netmask='255.255.255.0'
+uci commit network
+
+for z in $(uci -q show firewall | sed -n 's/firewall\.\(.*\)=zone/\1/p'); do
+	if [ "$(uci -q get firewall.$z.name)" = "lan" ]; then
+		case " $(uci -q get firewall.$z.network) " in
+			*" alcove "*) ;;
+			*) uci add_list firewall.$z.network='alcove' ;;
+		esac
+	fi
+done
+uci commit firewall
+
+exit 0

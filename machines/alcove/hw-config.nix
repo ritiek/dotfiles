@@ -39,6 +39,24 @@ in
     prefixLength = 24;
   }];
 
+  # Internet via switchwrt over the USB 3 link (switchwrt is 10.0.0.1, wired
+  # to the ONT), WiFi only as fallback: the 2.4 GHz link (72 Mbit/s) was
+  # saturated by Attic uploads, which left LAN access to alcove at <1 Mbit/s
+  # and ~260 ms. Routes on a link-down interface are skipped, so unplugging
+  # the cable or switchwrt rebooting falls back to WiFi's default route.
+  networking.interfaces.usb0.ipv4.routes = [{
+    address = "0.0.0.0";
+    prefixLength = 0;
+    via = "10.0.0.1";
+    options.metric = "100";
+  }];
+  boot.kernel.sysctl."net.ipv4.conf.all.ignore_routes_with_linkdown" = 1;
+  # A globally administered host MAC makes switchwrt's usbnet name the link
+  # eth2 rather than usb0, which switchwrt keeps for phone tethering (WAN).
+  boot.extraModprobeConfig = ''
+    options g_ether host_addr=0c:a7:5e:00:00:01 dev_addr=0e:a7:5e:00:00:02
+  '';
+
   # Every IRQ lands on cpu0, and at USB 3 speed the gadget's dwc3 interrupt
   # plus usb0's receive softirq saturated it (~570 Mbit/s from switchwrt).
   # dwc3 on cpu7 (A76) and usb0 RPS on cpu6 (A76): ~1.1 Gbit/s each way.
