@@ -118,6 +118,8 @@ CONFIG_PACKAGE_luci-app-mwan3=y
 CONFIG_PACKAGE_kmod-usb-net=y
 CONFIG_PACKAGE_kmod-usb-net-rndis=y
 CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y
+# CDC-NCM host side for alcove's g_ncm gadget over USB 3.
+CONFIG_PACKAGE_kmod-usb-net-cdc-ncm=y
 CONFIG_PACKAGE_kmod-usb-net-ipheth=y
 # Realtek RTL8152/8153 USB Ethernet adapters. cdc-ether blacklists the
 # RTL8153 in favour of r8152, so without this the adapter never binds.

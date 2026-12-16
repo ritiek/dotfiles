@@ -484,6 +484,7 @@ let
       "kmod-usb-net"
       "kmod-usb-net-rndis"
       "kmod-usb-net-cdc-ether"
+      "kmod-usb-net-cdc-ncm"
       "kmod-usb-net-ipheth"
       "kmod-usb-net-rtl8152"
       "kmod-usb3"
