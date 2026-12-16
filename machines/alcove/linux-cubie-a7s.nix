@@ -145,6 +145,7 @@ let
     # likely still need to find and fix the second eDP-AUX hang before
     # display output actually works end-to-end headed.
     ./patches/1013-sunxi-drm-skip-commit-init-connecting-when-headless.patch
+    ./patches/1016-usb-gadget-ecm-ncm-jumbo-segment-size.patch
     # patches/1015-*.patch (two attempts, both REVERTED - do NOT re-add
     # either without a fundamentally new hypothesis):
     #   v1 (enable-pclk-gmac0-mbus-clock.patch): enabling CLK_GMAC0_MBUS via

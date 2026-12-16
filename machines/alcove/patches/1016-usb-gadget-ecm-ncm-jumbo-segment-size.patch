@@ -1,0 +1,30 @@
+Advertise a 9000-byte MTU in the ECM and NCM functional descriptors
+
+f_ecm and f_ncm hard-code wMaxSegmentSize to ETH_FRAME_LEN, and Linux
+hosts (cdc_ether, cdc_ncm) take their max MTU from it, so the link is
+stuck at 1500 even though u_ether accepts up to 15412. With USB 3 the
+per-packet CPU cost on the host is the throughput limit, so allow jumbo
+frames. Hosts keep a 1500 default MTU until it is raised on both ends.
+
+--- a/drivers/usb/gadget/function/f_ecm.c
++++ b/drivers/usb/gadget/function/f_ecm.c
+@@ -137,7 +137,7 @@
+ 	/* this descriptor actually adds value, surprise! */
+ 	/* .iMACAddress = DYNAMIC */
+ 	.bmEthernetStatistics =	cpu_to_le32(0), /* no statistics */
+-	.wMaxSegmentSize =	cpu_to_le16(ETH_FRAME_LEN),
++	.wMaxSegmentSize =	cpu_to_le16(ETH_HLEN + 9000),
+ 	.wNumberMCFilters =	cpu_to_le16(0),
+ 	.bNumberPowerFilters =	0,
+ };
+--- a/drivers/usb/gadget/function/f_ncm.c
++++ b/drivers/usb/gadget/function/f_ncm.c
+@@ -179,7 +179,7 @@
+ 	/* this descriptor actually adds value, surprise! */
+ 	/* .iMACAddress = DYNAMIC */
+ 	.bmEthernetStatistics =	cpu_to_le32(0), /* no statistics */
+-	.wMaxSegmentSize =	cpu_to_le16(ETH_FRAME_LEN),
++	.wMaxSegmentSize =	cpu_to_le16(ETH_HLEN + 9000),
+ 	.wNumberMCFilters =	cpu_to_le16(0),
+ 	.bNumberPowerFilters =	0,
+ };
