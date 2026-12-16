@@ -39,6 +39,16 @@ in
     prefixLength = 24;
   }];
 
+  # Every IRQ lands on cpu0, and at USB 3 speed the gadget's dwc3 interrupt
+  # plus usb0's receive softirq saturated it (~570 Mbit/s from switchwrt).
+  # dwc3 on cpu7 (A76) and usb0 RPS on cpu6 (A76): ~1.1 Gbit/s each way.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="net", KERNEL=="usb0", ATTR{queues/rx-0/rps_cpus}="40", RUN+="${pkgs.writeShellScript "usbc2-dwc3-irq-affinity" ''
+      irq=$(${pkgs.gawk}/bin/awk '/ dwc3$/ { sub(":", "", $1); print $1 }' /proc/interrupts)
+      [ -n "$irq" ] && echo 80 > /proc/irq/$irq/smp_affinity
+    ''}"
+  '';
+
   # nixos/modules/system/activation/top-level.nix defaults this option to
   # `config.boot.kernelPackages.kernel.target`, which real nixpkgs kernel
   # derivations get "for free" from buildLinux's own passthru. Our
