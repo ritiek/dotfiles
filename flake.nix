@@ -378,6 +378,13 @@
           # The ONT stays in its persistent State A (both radios on); the
           # helper does the runtime bridge, 5 GHz re-MAC and PPPoE-only filter,
           # and rolls back to A if it cannot.  Flip the mode at build time.
+          #
+          # Updating keeping settings: prefer `sysupgrade` on the running box.
+          # If you hand-build a sysupgrade.tgz for the boot partition instead,
+          # leave out the "./" entry (`tar -C dir -czf x.tgz etc srv ...`):
+          # preinit untars it over /, so the staging dir's owner/mode land on
+          # / itself; a 0700 non-root / kills ubusd/logd and the box never
+          # comes up.  The tgz is only deleted once boot finishes.
           switchwrt-sd = import ./machines/switchwrt/image.nix {
             inherit inputs pkgs;
             uplinkMode = "dhcp"; # "pppoe" = pre-apply State B at first boot
