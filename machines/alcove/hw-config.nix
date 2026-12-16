@@ -38,6 +38,10 @@ in
     address = "10.0.0.3";
     prefixLength = 24;
   }];
+  # Jumbo frames to switchwrt (the gadget allows 9000 via patch 1016):
+  # 1.16/0.86 -> 2.5/2.5 Gbit/s switchwrt<->alcove, where per-packet CPU
+  # was the limit. TCP to anything else negotiates its own MSS.
+  networking.interfaces.usb0.mtu = 9000;
 
   # Internet via switchwrt over the USB 3 link (switchwrt is 10.0.0.1, wired
   # to the ONT), WiFi only as fallback: the 2.4 GHz link (72 Mbit/s) was

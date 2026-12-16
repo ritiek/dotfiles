@@ -9,6 +9,8 @@ uci set network.alcove.proto='static'
 uci set network.alcove.device='eth2'
 uci set network.alcove.ipaddr='10.0.0.1'
 uci set network.alcove.netmask='255.255.255.0'
+# Jumbo frames: alcove's gadget advertises 9000 (its kernel patch 1016).
+uci set network.alcove.mtu='9000'
 uci commit network
 
 for z in $(uci -q show firewall | sed -n 's/firewall\.\(.*\)=zone/\1/p'); do
