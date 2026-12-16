@@ -132,6 +132,29 @@ in
   hardware.deviceTree = {
     enable = true;
     filter = "sun60i-a733-cubie-a7s.dtb";
+    # USB-C2 SuperSpeed TX without de-emphasis. With the default -3.5 dB a
+    # g_ether link to an Allwinner A527 host (A-to-C cable) went U0 ->
+    # Recovery -> SS.Inactive every 1-6 s and the host warm-reset it; with
+    # none it holds under iperf3 (~590/870 Mbit/s). dwc3 ORs this into the
+    # reset value (1), so the register ends up at 3 (reserved per PIPE);
+    # measured to behave the same as 2.
+    overlays = [{
+      name = "cubie-a7s-usbc2-no-tx-deemphasis";
+      dtsText = ''
+        /dts-v1/;
+        /plugin/;
+        / {
+          compatible = "allwinner,sun60i-a733";
+          fragment@0 {
+            target-path = "/soc@3000000/usbc2@12/xhci2-controller@6a00000";
+            __overlay__ {
+              snps,tx_de_emphasis_quirk;
+              snps,tx_de_emphasis = /bits/ 8 <2>;
+            };
+          };
+        };
+      '';
+    }];
   };
 
   # NixOS's default initrd module-closure computation pulls in a large

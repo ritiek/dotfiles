@@ -31,29 +31,6 @@ in
   boot.supportedFilesystems = [ "ntfs" ];
   boot.kernelModules = [ "g_ether" ];
 
-  # USB-C2 SuperSpeed TX without de-emphasis. With the default -3.5 dB the
-  # gadget link to switchwrt (A-to-C cable) went U0 -> Recovery -> SS.Inactive
-  # every 1-6 s and the host warm-reset it; with none it holds under iperf3.
-  # dwc3 ORs this into the reset value (1), so the register ends up at 3
-  # (reserved per PIPE); measured to behave the same as 2.
-  hardware.deviceTree.overlays = [{
-    name = "cubie-a7s-usbc2-no-tx-deemphasis";
-    dtsText = ''
-      /dts-v1/;
-      /plugin/;
-      / {
-        compatible = "allwinner,sun60i-a733";
-        fragment@0 {
-          target-path = "/soc@3000000/usbc2@12/xhci2-controller@6a00000";
-          __overlay__ {
-            snps,tx_de_emphasis_quirk;
-            snps,tx_de_emphasis = /bits/ 8 <2>;
-          };
-        };
-      };
-    '';
-  }];
-
   # Allow shell access through UART.
   systemd.services."serial-getty@ttyAS0".wantedBy = [ "getty.target" ];
 
