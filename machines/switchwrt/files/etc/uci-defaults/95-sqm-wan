@@ -1,0 +1,16 @@
+# Upload shaping on the ONT-facing port (cake, piece_of_cake). The house
+# uplink carries ~65 Mbit/s; alcove's Attic uploads (routed through here over
+# USB) fill it and the ONT/ISP queue then added ~400 ms to every device's
+# latency. Shaping just under capacity keeps the queue here: ~2 ms, same
+# throughput. download=0 leaves ingress unshaped.
+uci -q get sqm.eth1 >/dev/null 2>&1 || uci set sqm.eth1=queue
+uci set sqm.eth1.interface='eth0'
+uci set sqm.eth1.upload='62000'
+uci set sqm.eth1.download='0'
+uci set sqm.eth1.qdisc='cake'
+uci set sqm.eth1.script='piece_of_cake.qos'
+uci set sqm.eth1.enabled='1'
+uci commit sqm
+/etc/init.d/sqm enable
+
+exit 0
