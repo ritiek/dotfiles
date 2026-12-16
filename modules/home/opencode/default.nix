@@ -188,8 +188,19 @@ in
       - Unless stated otherwise, Use `sudo nixos-rebuild switch --flake </path/to/>#<flake>`
         to rebuild NixOS configuration and do NOT use `home-manager switch`. This applies only
         when rebuilding the machine you (opencode) are running on. To deploy to any other
-        machine, use `deploy -s </path/to/>#<flake>`. Prefer building for aarch64 targets on
-        `ssh -A alcove.lion-zebra.ts.net`.
+        machine, use `deploy -s </path/to/>#<flake>`.
+      - Build each machine on a native host of its architecture. `deploy` builds on the machine
+        you run it from, so pick that machine deliberately:
+        - x86_64 (mishy, clawsiecats): build on mishy.
+        - aarch64 (alcove, pilab, switchwrt, chocomelt, radrubble, keyberry, zerokvm): build on
+          alcove (`ssh -A alcove.lion-zebra.ts.net`), NEVER on mishy. mishy has qemu aarch64
+          emulation, so such builds silently "work" but crawl; check the target's
+          architecture before every build or deploy.
+          - alcove itself: `deploy -s --remote-build </path/to/>#alcove`.
+          - Other aarch64 targets: build on alcove first, e.g. `nix build --no-link
+            --eval-store auto --store ssh-ng://alcove.lion-zebra.ts.net
+            .#nixosConfigurations.<host>.config.system.build.toplevel`; alcove pushes what it
+            builds to the attic cache, so a following `deploy -s` substitutes instead of compiling.
     ''
     + ''
       - If a request fails with a rate limit error or anything, retry it through the 3proxy
@@ -214,7 +225,9 @@ in
         kernels, browsers or other big compiles, offload to GitHub Actions instead of building
         locally: `git add` only the files you changed, commit, `git push`, then trigger
         `gh workflow run machines.yml --ref <branch>` and follow it with `gh run watch`.
-        It builds every machine's toplevel (x86_64 and aarch64 runners) and pushes each path to
+        It builds the toplevels of mishy, clawsiecats, rig, minimachine, pilab, keyberry,
+        zerostash, zerokvm, radrubble and mangoshake (NOT alcove, chocomelt or switchwrt; build
+        those on alcove, or switchwrt-sd via `generators.yml`) and pushes each path to
         alcove's attic cache (`attic-action`, already a substituter on all machines), so once it
         finishes the local `nixos-rebuild`/`deploy` mostly substitutes instead of compiling.
         Timed-out jobs are retried automatically and keep finished work in the cache.
