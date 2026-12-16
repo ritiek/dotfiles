@@ -1,5 +1,5 @@
 #!/bin/sh
-# alcove's USB gadget (g_ether/g_ncm) on the USB 3 port, as a routed LAN-side
+# alcove's USB gadget (g_ncm) on the USB 3 port, as a routed LAN-side
 # link: switchwrt 10.0.0.1/24, alcove 10.0.0.3 (static, its default route
 # points here). alcove sets a globally administered host MAC, so usbnet names
 # the link eth2 instead of usb0, which stays the phone-tethering WAN
@@ -9,8 +9,8 @@ uci set network.alcove.proto='static'
 uci set network.alcove.device='eth2'
 uci set network.alcove.ipaddr='10.0.0.1'
 uci set network.alcove.netmask='255.255.255.0'
-# Jumbo frames: alcove's gadget advertises 9000 (its kernel patch 1016).
-uci set network.alcove.mtu='9000'
+# Jumbo frames; cdc_ncm caps datagrams at 8192 bytes.
+uci set network.alcove.mtu='8178'
 uci commit network
 
 for z in $(uci -q show firewall | sed -n 's/firewall\.\(.*\)=zone/\1/p'); do

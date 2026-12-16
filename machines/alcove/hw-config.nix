@@ -29,7 +29,9 @@ in
 
   boot.consoleLogLevel = 8;
   boot.supportedFilesystems = [ "ntfs" ];
-  boot.kernelModules = [ "g_ether" ];
+  # CDC-NCM batches Ethernet frames per USB transfer; ECM (g_ether) sends one
+  # per transfer. To switchwrt at MTU 1500: 1.16/0.86 -> 2.10/1.54 Gbit/s.
+  boot.kernelModules = [ "g_ncm" ];
 
   # Allow shell access through UART.
   systemd.services."serial-getty@ttyAS0".wantedBy = [ "getty.target" ];
@@ -38,10 +40,10 @@ in
     address = "10.0.0.3";
     prefixLength = 24;
   }];
-  # Jumbo frames to switchwrt (the gadget allows 9000 via patch 1016):
-  # 1.16/0.86 -> 2.5/2.5 Gbit/s switchwrt<->alcove, where per-packet CPU
-  # was the limit. TCP to anything else negotiates its own MSS.
-  networking.interfaces.usb0.mtu = 9000;
+  # Jumbo frames to switchwrt (patch 1016 lifts the gadget's 1500 cap;
+  # switchwrt's cdc_ncm tops out at 8178): 2.10/1.54 -> 2.66/2.60 Gbit/s
+  # switchwrt<->alcove. TCP to anything else negotiates its own MSS.
+  networking.interfaces.usb0.mtu = 8178;
 
   # Internet via switchwrt over the USB 3 link (switchwrt is 10.0.0.1, wired
   # to the ONT), WiFi only as fallback: the 2.4 GHz link (72 Mbit/s) was
@@ -58,7 +60,7 @@ in
   # A globally administered host MAC makes switchwrt's usbnet name the link
   # eth2 rather than usb0, which switchwrt keeps for phone tethering (WAN).
   boot.extraModprobeConfig = ''
-    options g_ether host_addr=0c:a7:5e:00:00:01 dev_addr=0e:a7:5e:00:00:02
+    options g_ncm host_addr=0c:a7:5e:00:00:01 dev_addr=0e:a7:5e:00:00:02
   '';
 
   # Every IRQ lands on cpu0, and at USB 3 speed the gadget's dwc3 interrupt
