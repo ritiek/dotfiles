@@ -1,0 +1,9 @@
+# Move the USB 3 xHCI interrupt off cpu0, which takes every other IRQ too.
+# With alcove's gadget link at SuperSpeed, cpu0's softirq was the limit
+# (~570 -> ~1100 Mbit/s with it on cpu5, a 1.8 GHz core). Done on every
+# netdev add rather than once at boot: a boot-time init script left it on
+# cpu0 after the OTA reboot.
+[ "$ACTION" = add ] || exit 0
+irq=$(awk '/ xhci-hcd:/ { sub(":", "", $1); print $1 }' /proc/interrupts)
+[ -n "$irq" ] && echo 20 > /proc/irq/$irq/smp_affinity
+exit 0
