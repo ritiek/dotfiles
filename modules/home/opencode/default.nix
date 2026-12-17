@@ -195,7 +195,8 @@ in
         - aarch64 (alcove, pilab, switchwrt, chocomelt, radrubble, keyberry, zerokvm): build on
           alcove (`ssh -A alcove.lion-zebra.ts.net`), NEVER on mishy. mishy has qemu aarch64
           emulation, so such builds silently "work" but crawl; check the target's
-          architecture before every build or deploy.
+          architecture before every build or deploy. alcove is fine for small builds;
+          for large ones (kernels, browsers) prefer GitHub Actions, see below.
           - alcove itself: `deploy -s --remote-build </path/to/>#alcove`.
           - Other aarch64 targets: build on alcove first, e.g. `nix build --no-link
             --eval-store auto --store ssh-ng://alcove.lion-zebra.ts.net
@@ -221,13 +222,13 @@ in
         machines, services) at the same time. Respect their work: do not revert, overwrite,
         reformat, stash, commit, or delete changes you did not make, and leave unfamiliar
         uncommitted changes alone. If their work conflicts with yours, stop and ask.
-      - For heavy NixOS builds in the dotfiles repo (ritiek/dotfiles, e.g. /etc/nixos) such as
-        kernels, browsers or other big compiles, offload to GitHub Actions instead of building
-        locally: `git add` only the files you changed, commit, `git push`, then trigger
-        `gh workflow run machines.yml --ref <branch>` and follow it with `gh run watch`.
-        It builds the toplevels of mishy, clawsiecats, rig, minimachine, pilab, keyberry,
-        zerostash, zerokvm, radrubble and mangoshake (NOT alcove, chocomelt or switchwrt; build
-        those on alcove, or switchwrt-sd via `generators.yml`) and pushes each path to
+      - Small builds are fine on the native host above. For large NixOS builds in the dotfiles
+        repo (ritiek/dotfiles, e.g. /etc/nixos) such as kernels, browsers or other big compiles,
+        prefer GitHub Actions: `git add` only the files you changed, commit, `git push`, then
+        trigger `gh workflow run machines.yml --ref <branch>` and follow it with `gh run watch`.
+        It builds the toplevels of mishy, clawsiecats, rig, minimachine, alcove, pilab,
+        keyberry, zerostash, zerokvm, radrubble and mangoshake (not chocomelt; switchwrt-sd
+        builds via `generators.yml`) and pushes each path to
         alcove's attic cache (`attic-action`, already a substituter on all machines), so once it
         finishes the local `nixos-rebuild`/`deploy` mostly substitutes instead of compiling.
         Timed-out jobs are retried automatically and keep finished work in the cache.
