@@ -534,9 +534,14 @@ state_a() {
 		esac
 	done
 
+	# Upload shaping back on the A uplink (99-uplink-pppoe moved it to
+	# pppoe-wan).
+	uci -q get sqm.eth1 >/dev/null && uci set sqm.eth1.interface='eth0'
+
 	uci commit network
 	uci commit dhcp
 	uci commit firewall
+	uci commit sqm
 }
 
 rollback() {

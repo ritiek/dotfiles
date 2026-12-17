@@ -4,7 +4,13 @@
 # latency. Shaping just under capacity keeps the queue here: ~2 ms, same
 # throughput. download=0 leaves ingress unshaped.
 uci -q get sqm.eth1 >/dev/null 2>&1 || uci set sqm.eth1=queue
-uci set sqm.eth1.interface='eth0'
+# The ISP side: eth0 in State A, pppoe-wan in B (where eth0 also carries the
+# house LAN, which must not be shaped).
+if [ "$(uci -q get network.wan.proto)" = pppoe ]; then
+	uci set sqm.eth1.interface='pppoe-wan'
+else
+	uci set sqm.eth1.interface='eth0'
+fi
 uci set sqm.eth1.upload='62000'
 uci set sqm.eth1.download='0'
 uci set sqm.eth1.qdisc='cake'

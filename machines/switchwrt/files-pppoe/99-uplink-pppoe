@@ -114,4 +114,11 @@ for z in $(uci -q show firewall | sed -n 's/firewall\.\(.*\)=zone/\1/p'); do
 done
 uci commit firewall
 
+# Upload shaping (95-sqm-wan) belongs on the ISP side, which is pppoe-wan here.
+# Left on eth0 it would also throttle the house LAN that shares that cable.
+if uci -q get sqm.eth1 >/dev/null; then
+	uci set sqm.eth1.interface='pppoe-wan'
+	uci commit sqm
+fi
+
 exit 0
