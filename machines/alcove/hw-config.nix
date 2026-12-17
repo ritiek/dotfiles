@@ -50,12 +50,26 @@ in
   # saturated by Attic uploads, which left LAN access to alcove at <1 Mbit/s
   # and ~260 ms. Routes on a link-down interface are skipped, so unplugging
   # the cable or switchwrt rebooting falls back to WiFi's default route.
-  networking.interfaces.usb0.ipv4.routes = [{
-    address = "0.0.0.0";
-    prefixLength = 0;
-    via = "10.0.0.1";
-    options.metric = "100";
-  }];
+  networking.interfaces.usb0.ipv4.routes = [
+    {
+      address = "0.0.0.0";
+      prefixLength = 0;
+      via = "10.0.0.1";
+      options.metric = "100";
+    }
+    # Table 100 (see the rule below).
+    { address = "10.0.0.0"; prefixLength = 24; options.table = "100"; }
+    { address = "0.0.0.0"; prefixLength = 0; via = "10.0.0.1"; options.table = "100"; }
+  ];
+  # Replies from the USB address go back over USB. Hosts that reach 10.0.0.3
+  # through switchwrt (e.g. the house LAN once switchwrt is its gateway in
+  # State B) are also on WiFi's subnet, so the connected wlan0 route would
+  # otherwise send the replies over WiFi. Priority 100: before netbird's
+  # "lookup main suppress_prefixlength 0" at 105.
+  networking.localCommands = ''
+    ip rule del from 10.0.0.3 lookup 100 priority 100 2>/dev/null || true
+    ip rule add from 10.0.0.3 lookup 100 priority 100
+  '';
   boot.kernel.sysctl."net.ipv4.conf.all.ignore_routes_with_linkdown" = 1;
   # A globally administered host MAC makes switchwrt's usbnet name the link
   # eth2 rather than usb0, which switchwrt keeps for phone tethering (WAN).
