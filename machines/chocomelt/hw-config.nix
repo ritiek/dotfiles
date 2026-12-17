@@ -56,7 +56,7 @@ in
   }];
 
   boot.supportedFilesystems = [ "ntfs" ];
-  boot.kernelModules = [ "g_ether" ];
+  boot.kernelModules = [ "g_ncm" ];
 
   networking.interfaces.usb0.ipv4.addresses = [{
     address = "10.0.0.3";

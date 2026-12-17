@@ -57,11 +57,11 @@
   # port on first boot, no WiFi/network required. The mainline
   # bcm2835-rpi-zero-w.dts already sets dr_mode="otg" on the dwc2 controller
   # (via bcm283x-rpi-usb-otg.dtsi), so no dtoverlay is needed - loading
-  # g_ether is sufficient, same pattern as alcove/radrubble/chocomelt/
+  # g_ncm is sufficient, same pattern as alcove/radrubble/chocomelt/
   # switchboard. Connect to 10.0.0.5 from host (configure host side as
   # 10.0.0.1/24). Note: the Zero W has two micro-USB ports - use the one
   # labeled "USB", not "PWR IN".
-  boot.kernelModules = [ "g_ether" ];
+  boot.kernelModules = [ "g_ncm" ];
   networking.interfaces.usb0.ipv4.addresses = [{
     address = "10.0.0.5";
     prefixLength = 24;

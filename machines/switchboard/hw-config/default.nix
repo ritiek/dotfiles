@@ -36,7 +36,7 @@
   # with "Reversed (or previously applied) patch detected").
 
   boot.supportedFilesystems = [ "ntfs" ];
-  boot.kernelModules = [ "g_ether" ];
+  boot.kernelModules = [ "g_ncm" ];
 
   # Serial console boot logging. Only earlycon is added here, deliberately.
   #

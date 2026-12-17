@@ -76,7 +76,7 @@ in
   }];
 
   boot.supportedFilesystems = [ "ntfs" ];
-  boot.kernelModules = [ "g_ether" ];
+  boot.kernelModules = [ "g_ncm" ];
 
   # USB gadget ethernet - allows SSH over USB-C on first boot
   # Connect to 10.0.0.2 from host (configure host side as 10.0.0.1/24)
