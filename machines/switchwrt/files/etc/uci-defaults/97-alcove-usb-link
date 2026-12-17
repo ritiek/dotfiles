@@ -1,26 +1,31 @@
 #!/bin/sh
-# alcove's USB gadget (g_ncm) on the USB 3 port, as a routed LAN-side
-# link: switchwrt 10.0.0.1/24, alcove 10.0.0.3 (static, its default route
-# points here). alcove sets a globally administered host MAC, so usbnet names
-# the link eth2 instead of usb0, which stays the phone-tethering WAN
-# (97-usbtether-uplink).
-uci -q get network.alcove >/dev/null 2>&1 || uci set network.alcove=interface
-uci set network.alcove.proto='static'
-uci set network.alcove.device='eth2'
-uci set network.alcove.ipaddr='10.0.0.1'
-uci set network.alcove.netmask='255.255.255.0'
-# Jumbo frames; cdc_ncm caps datagrams at 8192 bytes.
-uci set network.alcove.mtu='8178'
-uci commit network
+# alcove's USB gadget (g_ncm) on the USB 3 port is a br-lan port, like a
+# device on the eth1 LAN socket: alcove sits on 192.168.3.0/24 (static
+# 192.168.3.3, outside the DHCP pool) with this box as its gateway, so
+# br-lan clients reach it bridged and house clients routed. alcove sets a
+# globally administered host MAC, so usbnet names the link eth2 instead of
+# usb0, which stays the phone-tethering WAN (97-usbtether-uplink). MTU stays
+# 1500: br-lan and every other port are 1500.
 
+# Earlier images routed it as its own 10.0.0.0/24 "alcove" interface.
+uci -q delete network.alcove
 for z in $(uci -q show firewall | sed -n 's/firewall\.\(.*\)=zone/\1/p'); do
-	if [ "$(uci -q get firewall.$z.name)" = "lan" ]; then
-		case " $(uci -q get firewall.$z.network) " in
-			*" alcove "*) ;;
-			*) uci add_list firewall.$z.network='alcove' ;;
-		esac
-	fi
+	uci -q del_list firewall.$z.network='alcove'
 done
+
+for d in $(uci show network | sed -n "s/^network\.\([^.=]*\)\.name='br-lan'$/\1/p"); do
+	case " $(uci -q get network.$d.ports) " in
+		*" eth2 "*) ;;
+		*) uci add_list network.$d.ports='eth2' ;;
+	esac
+done
+uci commit network
 uci commit firewall
+
+# alcove.lan, as DHCP clients get automatically.
+uci -q get dhcp.alcove >/dev/null 2>&1 || uci set dhcp.alcove=domain
+uci set dhcp.alcove.name='alcove'
+uci set dhcp.alcove.ip='192.168.3.3'
+uci commit dhcp
 
 exit 0

@@ -59,9 +59,13 @@ uci set network.wan6.proto='none'
 #
 # eth1 is the board's LAN socket and is free in this one-cable layout, so it
 # becomes the local 192.168.3.0/24 wired LAN (br-lan); the board's own AP
-# serves the same subnet over Wi-Fi.
+# serves the same subnet over Wi-Fi.  Added rather than set, so other ports
+# (alcove's USB link eth2, 97-alcove-usb-link) stay.
 for d in $(uci show network | sed -n "s/^network\.\([^.=]*\)\.name='br-lan'$/\1/p"); do
-	uci set network.$d.ports='eth1'
+	case " $(uci -q get network.$d.ports) " in
+		*" eth1 "*) ;;
+		*) uci add_list network.$d.ports='eth1' ;;
+	esac
 done
 
 uci set network.house=interface

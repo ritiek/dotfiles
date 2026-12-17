@@ -36,39 +36,38 @@ in
   # Allow shell access through UART.
   systemd.services."serial-getty@ttyAS0".wantedBy = [ "getty.target" ];
 
+  # The USB 3 link is a port of switchwrt's br-lan, like a device on its LAN
+  # socket: alcove is 192.168.3.3 (outside the DHCP pool) with switchwrt
+  # (192.168.3.1) as gateway, so br-lan clients reach it bridged and house
+  # clients routed. MTU stays 1500 to match the bridge.
   networking.interfaces.usb0.ipv4.addresses = [{
-    address = "10.0.0.3";
+    address = "192.168.3.3";
     prefixLength = 24;
   }];
-  # Jumbo frames to switchwrt (patch 1016 lifts the gadget's 1500 cap;
-  # switchwrt's cdc_ncm tops out at 8178): 2.10/1.54 -> 2.66/2.60 Gbit/s
-  # switchwrt<->alcove. TCP to anything else negotiates its own MSS.
-  networking.interfaces.usb0.mtu = 8178;
 
-  # Internet via switchwrt over the USB 3 link (switchwrt is 10.0.0.1, wired
-  # to the ONT), WiFi only as fallback: the 2.4 GHz link (72 Mbit/s) was
-  # saturated by Attic uploads, which left LAN access to alcove at <1 Mbit/s
-  # and ~260 ms. Routes on a link-down interface are skipped, so unplugging
-  # the cable or switchwrt rebooting falls back to WiFi's default route.
+  # Internet via switchwrt over the USB 3 link (switchwrt is wired to the
+  # ONT), WiFi only as fallback: the 2.4 GHz link (72 Mbit/s) was saturated
+  # by Attic uploads, which left LAN access to alcove at <1 Mbit/s and
+  # ~260 ms. Routes on a link-down interface are skipped, so unplugging the
+  # cable or switchwrt rebooting falls back to WiFi's default route.
   networking.interfaces.usb0.ipv4.routes = [
     {
       address = "0.0.0.0";
       prefixLength = 0;
-      via = "10.0.0.1";
+      via = "192.168.3.1";
       options.metric = "100";
     }
     # Table 100 (see the rule below).
-    { address = "10.0.0.0"; prefixLength = 24; options.table = "100"; }
-    { address = "0.0.0.0"; prefixLength = 0; via = "10.0.0.1"; options.table = "100"; }
+    { address = "192.168.3.0"; prefixLength = 24; options.table = "100"; }
+    { address = "0.0.0.0"; prefixLength = 0; via = "192.168.3.1"; options.table = "100"; }
   ];
-  # Replies from the USB address go back over USB. Hosts that reach 10.0.0.3
-  # through switchwrt (e.g. the house LAN once switchwrt is its gateway in
-  # State B) are also on WiFi's subnet, so the connected wlan0 route would
-  # otherwise send the replies over WiFi. Priority 100: before netbird's
-  # "lookup main suppress_prefixlength 0" at 105.
+  # Replies from the USB address go back over USB. House hosts reach
+  # 192.168.3.3 through switchwrt but share WiFi's subnet, so the connected
+  # wlan0 route would otherwise send the replies over WiFi. Priority 100:
+  # before netbird's "lookup main suppress_prefixlength 0" at 105.
   networking.localCommands = ''
-    ip rule del from 10.0.0.3 lookup 100 priority 100 2>/dev/null || true
-    ip rule add from 10.0.0.3 lookup 100 priority 100
+    ip rule del from 192.168.3.3 lookup 100 priority 100 2>/dev/null || true
+    ip rule add from 192.168.3.3 lookup 100 priority 100
   '';
   boot.kernel.sysctl."net.ipv4.conf.all.ignore_routes_with_linkdown" = 1;
   # A globally administered host MAC makes switchwrt's usbnet name the link
