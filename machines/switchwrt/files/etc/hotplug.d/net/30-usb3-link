@@ -1,0 +1,16 @@
+# Tuning for alcove's USB 3 gadget link, on every netdev add (a boot-time init
+# script left the IRQ on cpu0 after the OTA reboot).
+[ "$ACTION" = add ] || exit 0
+
+# Move the xHCI interrupt off cpu0, which takes every other IRQ too: cpu0's
+# softirq was the limit (~570 -> ~1100 Mbit/s with it on cpu5, a 1.8 GHz core).
+irq=$(awk '/ xhci-hcd:/ { sub(":", "", $1); print $1 }' /proc/interrupts)
+[ -n "$irq" ] && echo 20 > /proc/irq/$irq/smp_affinity
+
+# cdc_ncm holds a lone packet up to 3 x tx_timer_usecs (400 by default) hoping
+# to batch more. 20 us takes switchwrt -> alcove from 1.9 to 0.8 ms RTT, below
+# alcove's WiFi, so Tailscale prefers the USB path; LAN-client throughput is
+# unchanged (0 disables batching: switchwrt -> alcove fell to 690 Mbit/s).
+t=/sys/class/net/$INTERFACE/cdc_ncm/tx_timer_usecs
+[ -w "$t" ] && echo 20 > "$t"
+exit 0

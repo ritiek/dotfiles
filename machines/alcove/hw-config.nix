@@ -57,6 +57,15 @@ in
       via = "192.168.3.1";
       options.metric = "100";
     }
+    # The house LAN over USB too: WiFi's connected 192.168.2.0/24 route
+    # (metric 600) otherwise wins over the default route for it, so traffic
+    # to house machines, Tailscale's included, would leave over WiFi.
+    {
+      address = "192.168.2.0";
+      prefixLength = 24;
+      via = "192.168.3.1";
+      options.metric = "100";
+    }
     # Table 100 (see the rule below).
     { address = "192.168.3.0"; prefixLength = 24; options.table = "100"; }
     { address = "0.0.0.0"; prefixLength = 0; via = "192.168.3.1"; options.table = "100"; }
