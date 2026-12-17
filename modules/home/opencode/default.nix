@@ -188,20 +188,22 @@ in
       - Unless stated otherwise, Use `sudo nixos-rebuild switch --flake </path/to/>#<flake>`
         to rebuild NixOS configuration and do NOT use `home-manager switch`. This applies only
         when rebuilding the machine you (opencode) are running on. To deploy to any other
-        machine, use `deploy -s </path/to/>#<flake>`.
+        machine, use `deploy -s </path/to/>#<flake>`, run on that machine's build host below.
       - Build each machine on a native host of its architecture. `deploy` builds on the machine
         you run it from, so pick that machine deliberately:
-        - x86_64 (mishy, clawsiecats): build on mishy.
-        - aarch64 (alcove, pilab, switchwrt, chocomelt, radrubble, keyberry, zerokvm): build on
-          alcove (`ssh -A alcove.lion-zebra.ts.net`), NEVER on mishy. mishy has qemu aarch64
+        - x86_64 (mishy, clawsiecats): build and deploy on mishy.
+        - aarch64 (alcove, pilab, switchwrt, switchboard, chocomelt, radrubble, keyberry,
+          zerokvm): build AND run `deploy` on alcove, NEVER on mishy. mishy has qemu aarch64
           emulation, so such builds silently "work" but crawl; check the target's
           architecture before every build or deploy. alcove is fine for small builds;
           for large ones (kernels, browsers) prefer GitHub Actions, see below.
-          - alcove itself: `deploy -s --remote-build </path/to/>#alcove`.
-          - Other aarch64 targets: build on alcove first, e.g. `nix build --no-link
-            --eval-store auto --store ssh-ng://alcove.lion-zebra.ts.net
-            .#nixosConfigurations.<host>.config.system.build.toplevel`; alcove pushes what it
-            builds to the attic cache, so a following `deploy -s` substitutes instead of compiling.
+          - alcove itself: `deploy -s --remote-build </path/to/>#alcove` (from mishy is fine:
+            --remote-build builds on alcove).
+          - Other aarch64 targets: never run `deploy` for them on mishy, not even after
+            pre-building on alcove or GitHub Actions: it evaluates there and builds anything
+            the cache misses under qemu. alcove's /etc/nixos checkout may be stale or another
+            agent's, so commit and push your change, then deploy that revision from alcove:
+            `ssh -A alcove.lion-zebra.ts.net "deploy -s 'git+ssh://git@github.com/ritiek/dotfiles?rev=<rev>#<host>'"`.
     ''
     + ''
       - If a request fails with a rate limit error or anything, retry it through the 3proxy
