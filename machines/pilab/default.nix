@@ -488,6 +488,34 @@
     memoryPercent = 250;
   };
 
+  # zram-generator has no knob for zram's algorithm_params, and the kernel only
+  # reads it before disksize is written -- writes after init return 0 but do
+  # nothing. Hook the template unit (NixOS gives it util-linux on PATH for
+  # mkswap; a per-instance override loses that and swap fails to come up) so
+  # ExecStartPre lands after dev-zram0.device and before zram-generator
+  # initialises the device.
+  #
+  # zstd level 6 vs the built-in default: +9..15% compression ratio on a mixed
+  # corpus at ~1.25x compress CPU; decompress speed is unaffected by level.
+  # Level 9 buys ~1% more ratio over 6 for ~3x the compress CPU (measured on
+  # this box: 4MB mixed sample, 141ms -> 176ms -> 513ms).
+  # (Not multi-comp recompression with deflate: deflate compresses *worse*
+  # than zstd level 3 here -- 4.02x vs 4.49x -- and ~3x slower.)
+  systemd.services."systemd-zram-setup@".serviceConfig.ExecStartPre =
+    "${pkgs.runtimeShell} -c 'echo algo=zstd level=6 > /sys/block/zram0/algorithm_params'";
+
+  # zram refaults are a zstd decompress from RAM; file-cache refaults are an
+  # NVMe read behind LUKS. Reclaim was still evicting file pages over anon
+  # (pgsteal_file 1.2T pages vs pgsteal_anon 338M in 24h) and the zram device
+  # sat 40% empty, so bias reclaim towards anon: 180 lets the unused zram
+  # capacity absorb cold pages instead of re-reading container libs off disk.
+  # Same tuning as radrubble/chocomelt; page-cluster 0 swaps one page at a
+  # time, which is what zram wants.
+  boot.kernel.sysctl = {
+    "vm.swappiness" = 180;
+    "vm.page-cluster" = 0;
+  };
+
   networking.localCommands = ''
     # Prioritize default route over Tailscale route for default gateway.
     ip rule del to 192.168.2.0/24 priority 2500 lookup main 2>/dev/null || true
