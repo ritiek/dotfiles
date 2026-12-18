@@ -303,6 +303,9 @@ in
   sops.secrets."github_copilot.access" = { };
   # Hermes' virtual key for Bifrost (providers.bifrost, mcpServers.bifrost below).
   sops.secrets."bifrost_vk.key" = { };
+  # Webapp (Hermes Mobile) basic-auth password and session-signing secret.
+  sops.secrets."hermes_dashboard_password" = { };
+  sops.secrets."hermes_dashboard_secret" = { };
 
   # Give the gateway enough stop time to finish its drain. The module ships
   # TimeoutStopSec=90s but the gateway's drain_timeout is 180s, so systemd
@@ -367,7 +370,7 @@ in
       RestartSec = 5;
     };
   };
-  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 8645 ];
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 8645 9120 ];
 
   # Dashboard unit stays defined but doesn't autostart; run it on demand with
   # `sudo systemctl start hermes-backend`.
@@ -427,6 +430,13 @@ in
     );
 
     settings = {
+      # Gateway Webapp listener: the Hermes Mobile (Android/iOS) app connects to
+      # this. Non-loopback bind requires dashboard auth (basic_auth env below).
+      webapp = {
+        enabled = true;
+        host = "0.0.0.0";
+        port = 9120;
+      };
       platforms.webhook = {
         enabled = true;
         host = "0.0.0.0";
@@ -776,7 +786,18 @@ in
       config.sops.secrets."hermes.env".path
       config.sops.templates."hermes-opencode-go-env".path
       config.sops.templates."hermes-mcp-env".path
+      config.sops.templates."hermes-dashboard-env".path
     ];
+  };
+
+  # Basic-auth credentials for the Webapp listener (Hermes Mobile app).
+  sops.templates."hermes-dashboard-env" = {
+    restartUnits = [ "hermes-agent.service" ];
+    content = ''
+      HERMES_DASHBOARD_BASIC_AUTH_USERNAME=ritiek
+      HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder."hermes_dashboard_password"}
+      HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder."hermes_dashboard_secret"}
+    '';
   };
 
   # MCP server secrets rendered from sops at activation time.
