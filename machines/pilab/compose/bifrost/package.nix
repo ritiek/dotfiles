@@ -13,13 +13,13 @@
 }:
 
 let
-  version = "2.9.1";
+  version = "2.9.2";
 
   src = fetchFromGitHub {
     owner = "maximhq";
     repo = "bifrost";
     tag = "transports/v${version}";
-    hash = "sha256-HfHBnBm1sCF5tKL+h7He5UvFIlSv2pEJlRJ7qoRrzZ8=";
+    hash = "sha256-Z9rw68VcCFmqmyG9ibBB/KMTEaTtu0vIMSiVnbKhhUI=";
   };
 
   # The patch only touches Go code, so the UI is built from the plain source.
@@ -76,7 +76,7 @@ buildGo127Module {
   # frozen under vendorHash: editing the patch would silently build the old copy.
   # The module proxy holds only third-party code; core is read from the source tree.
   proxyVendor = true;
-  vendorHash = "sha256-J0f8PZKkqt86PKAYqmYKJksGenAhOYV78PtdDVB+qf0=";
+  vendorHash = "sha256-/opjynOGjAa6EZKmzWm+hO42i+RN97aC072zS1JkeD8=";
 
   doCheck = false;
 
@@ -85,11 +85,9 @@ buildGo127Module {
 
   env.CGO_ENABLED = "1";
 
-  # Bifrost asks for Go 1.27.4; nixpkgs has 1.27.3, a bugfix release apart.
   # The transports module points at its sibling modules with `replace`
   # directives that buildGoModule needs spelled out against the source tree.
   postPatch = ''
-    find . -name go.mod -exec sed -i 's/^go 1\.27\.4$/go 1.27.3/' {} +
     cat >> transports/go.mod <<'EOF'
 
     replace github.com/maximhq/bifrost/core => ../core
