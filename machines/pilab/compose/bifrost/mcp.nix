@@ -150,7 +150,9 @@ in
 {
   inherit commandDir;
   # Code mode everywhere: a client sees four tools that search, read and run
-  # code against the servers' tools, not hundreds of tool definitions.
+  # code against the servers' tools, not hundreds of tool definitions. It also
+  # keeps GitHub's ["null","object"] output schemas, which the Python MCP SDK
+  # (Hermes) rejects along with the whole tools/list, out of /mcp.
   clients = map (c: c // { is_code_mode_client = true; }) (remote ++ apis ++ map stdioClient local);
   wrappers = lib.listToAttrs (map (s: lib.nameValuePair s.name s.wrapper) local);
 }
