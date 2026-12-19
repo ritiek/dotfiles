@@ -84,9 +84,8 @@ in
     ];
   };
   virtualisation.oci-containers.containers."immich_postgres" = {
-    # The -upgrade variant pg_upgrades the old pg14 cluster into pgdata/19 on
-    # first start and archives it to pgdata/14.bak.
-    image = "ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade";
+    # Cluster lives in pgdata/19 (pg_upgraded from 14 with the -upgrade tag).
+    image = "ghcr.io/immich-app/postgres:19-vectorchord1.5.0";
     environment = {
       "TZ" = "Asia/Kolkata";
     };
