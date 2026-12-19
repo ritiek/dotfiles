@@ -58,12 +58,8 @@ buildGo127Module {
     # x-initiator per request for GitHub Copilot, so tool-call follow-ups
     # aren't billed as premium requests.
     ./copilot-initiator.patch
-    # OpenAPI (in-process) MCP tools called from a /mcp request on protocol
-    # 2026-07-28 were checked against that request's Mcp-Method/Mcp-Name headers
-    # and refused ("header mismatch").
-    ./mcp-inprocess-headers.patch
     # A provider's retry hint reaches the client as the standard Retry-After
-    # header, not only as the opt-in x-bifrost-retry-after-ms.
+    # header when the provider sent none itself (only retry-after-ms, say).
     ./retry-after-header.patch
     # GitHub Copilot has no custom provider config to carry a display name, so
     # its catalog entries read like Meridian's ("Claude Opus 5.5" on both).
