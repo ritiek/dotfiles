@@ -1,0 +1,11 @@
+name: patched-attic
+description: Put the repository's patched Attic client on PATH
+runs:
+  using: composite
+  steps:
+    - name: Build patched Attic client
+      shell: bash
+      run: |
+        cd "$GITHUB_WORKSPACE"
+        out=$(nix build --no-link --print-out-paths .#attic-client)
+        echo "$out/bin" >> "$GITHUB_PATH"

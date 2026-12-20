@@ -313,7 +313,13 @@
           };
         };
         platformBin = binaries.${system} or null;
-      in pkgs.lib.optionalAttrs (platformBin != null) {
+      in pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+        # Patched Attic client used by GitHub Actions (compressed uploads).
+        attic-client = (import inputs.nixpkgs {
+          inherit system;
+          overlays = [ (import ./modules/attic-patched-overlay.nix) ];
+        }).attic-client;
+      } // pkgs.lib.optionalAttrs (platformBin != null) {
         lightpanda = pkgs.stdenv.mkDerivation {
           pname = "lightpanda";
           inherit version;

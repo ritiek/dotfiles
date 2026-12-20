@@ -50,6 +50,7 @@ jobs:
         with:
           use-flakehub: false
 
+      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -153,6 +154,7 @@ jobs:
         with:
           use-flakehub: false
 
+      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -205,6 +207,7 @@ jobs:
         with:
           use-flakehub: false
 
+      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -257,6 +260,7 @@ jobs:
         with:
           use-flakehub: false
 
+      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -301,6 +305,7 @@ jobs:
         with:
           use-flakehub: false
 
+      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -335,6 +340,7 @@ jobs:
         with:
           use-flakehub: false
 
+      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -369,6 +375,7 @@ jobs:
         with:
           use-flakehub: false
 
+      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -403,6 +410,7 @@ jobs:
         with:
           use-flakehub: false
 
+      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -437,6 +445,7 @@ jobs:
         with:
           use-flakehub: false
 
+      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
