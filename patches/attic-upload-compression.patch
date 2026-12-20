@@ -1,0 +1,818 @@
+diff --git a/attic/src/api/v1/cache_config.rs b/attic/src/api/v1/cache_config.rs
+index df14df34..3e70cf02 100644
+--- a/attic/src/api/v1/cache_config.rs
++++ b/attic/src/api/v1/cache_config.rs
+@@ -2,6 +2,7 @@
+ 
+ use serde::{Deserialize, Serialize};
+ 
++use crate::api::v1::upload_path::UploadCompression;
+ use crate::signing::NixKeypair;
+ 
+ #[derive(Debug, Serialize, Deserialize)]
+@@ -95,6 +96,10 @@ pub struct CacheConfig {
+     /// The retention period of the cache.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub retention_period: Option<RetentionPeriodConfig>,
++
++    /// Upload compression algorithms supported by the server.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub upload_compression: Option<Vec<UploadCompression>>,
+ }
+ 
+ /// Configuaration of a keypair.
+@@ -131,6 +136,30 @@ impl CacheConfig {
+             priority: None,
+             upstream_cache_key_names: None,
+             retention_period: None,
++            upload_compression: None,
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn cache_config_without_upload_compression_capability_is_supported() {
++        let config: CacheConfig = serde_json::from_str("{}").unwrap();
++
++        assert!(config.upload_compression.is_none());
++    }
++
++    #[test]
++    fn cache_config_parses_upload_compression_capabilities() {
++        let config: CacheConfig =
++            serde_json::from_str(r#"{"upload_compression":["zstd"]}"#).unwrap();
++
++        assert_eq!(
++            config.upload_compression.unwrap(),
++            vec![UploadCompression::Zstd]
++        );
++    }
++}
+diff --git a/attic/src/api/v1/upload_path.rs b/attic/src/api/v1/upload_path.rs
+index e51aeae2..29a7a9e4 100644
+--- a/attic/src/api/v1/upload_path.rs
++++ b/attic/src/api/v1/upload_path.rs
+@@ -11,6 +11,24 @@ pub const ATTIC_NAR_INFO: &str = "X-Attic-Nar-Info";
+ /// Header containing the size of the upload info at the beginning of the body.
+ pub const ATTIC_NAR_INFO_PREAMBLE_SIZE: &str = "X-Attic-Nar-Info-Preamble-Size";
+ 
++/// Header containing the compression applied to the upload body.
++pub const ATTIC_NAR_COMPRESSION: &str = "X-Attic-Nar-Compression";
++
++/// Compression applied to an upload body.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(rename_all = "lowercase")]
++pub enum UploadCompression {
++    Zstd,
++}
++
++impl UploadCompression {
++    pub fn as_str(self) -> &'static str {
++        match self {
++            Self::Zstd => "zstd",
++        }
++    }
++}
++
+ /// NAR information associated with a upload.
+ ///
+ /// There are two ways for the client to supply the NAR information:
+diff --git a/book/src/faqs.md b/book/src/faqs.md
+index c4ac8178..ae2173d5 100644
+--- a/book/src/faqs.md
++++ b/book/src/faqs.md
+@@ -65,7 +65,7 @@ The `atticadm` utility will have the functionality to kill/delete bad chunks.
+ 
+ ## How is compression handled?
+ 
+-Uploaded NARs are chunked then compressed on the server before being streamed to the storage backend.
++Clients can compress uploads when the server advertises support. The server decompresses the upload before validation and chunking. Uploaded NARs are then chunked and compressed using the server's storage configuration before being streamed to the storage backend.
+ On the chunk level, we use the hash of the _uncompressed chunk_ to perform global deduplication.
+ 
+ ```
+diff --git a/book/src/user-guide/README.md b/book/src/user-guide/README.md
+index 2a94d7a3..12b1158d 100644
+--- a/book/src/user-guide/README.md
++++ b/book/src/user-guide/README.md
+@@ -16,6 +16,14 @@ To select the `foo` cache from server `central`, use one of the following:
+ 
+ To configure the default server, set `default-server` in `~/.config/attic/config.toml`.
+ 
++Uploads are compressed when both the client configuration permits it and the server advertises support. This is enabled by default. It can be disabled for an individual server:
++
++```toml
++[servers.central]
++endpoint = "https://attic.domain.tld/"
++upload-compression = false
++```
++
+ ## Enabling a cache
+ 
+ To configure Nix to automatically use cache `foo`:
+diff --git a/client/Cargo.toml b/client/Cargo.toml
+index 46c82667..1093f79c 100644
+--- a/client/Cargo.toml
++++ b/client/Cargo.toml
+@@ -34,6 +34,15 @@ tracing = "0.1.41"
+ tracing-subscriber = "0.3.19"
+ xdg = "3.0.0"
+ 
++tokio-util = { version = "0.7.15", features = ["io"] }
++
++[dependencies.async-compression]
++version = "0.4.25"
++features = [
++  "tokio",
++  "zstd",
++]
++
+ [dependencies.tokio]
+ version = "1.46.1"
+ features = [
+@@ -46,3 +55,10 @@ features = [
+   "rt-multi-thread",
+   "sync",
+ ]
++
++[dev-dependencies]
++criterion = { version = "0.8.2", features = ["async_tokio"] }
++
++[[bench]]
++name = "upload_compression"
++harness = false
+diff --git a/client/benches/upload_compression.rs b/client/benches/upload_compression.rs
+new file mode 100644
+index 00000000..b9cd14cf
+--- /dev/null
++++ b/client/benches/upload_compression.rs
+@@ -0,0 +1,80 @@
++use std::hint::black_box;
++use std::io::Cursor;
++
++use async_compression::tokio::bufread::{ZstdDecoder, ZstdEncoder};
++use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
++use tokio::io::{AsyncReadExt, BufReader};
++
++const SAMPLE_SIZE: usize = 16 * 1024 * 1024;
++
++fn sample_data() -> Vec<u8> {
++    let mut data = Vec::with_capacity(SAMPLE_SIZE);
++    let repeated = b"/nix/store/0123456789abcdfghijklmnpqrsvwxyz-package/lib/libpackage.so\0";
++    let mut random = 0x4d595df4d0f33173_u64;
++
++    while data.len() < SAMPLE_SIZE {
++        for _ in 0..2700 {
++            data.push(repeated[data.len() % repeated.len()]);
++        }
++        for _ in 0..1396 {
++            random ^= random << 13;
++            random ^= random >> 7;
++            random ^= random << 17;
++            data.push(random as u8);
++        }
++    }
++    data.truncate(SAMPLE_SIZE);
++    data
++}
++
++fn bench_upload_compression(criterion: &mut Criterion) {
++    let runtime = tokio::runtime::Runtime::new().unwrap();
++    let input = sample_data();
++    let compressed = runtime.block_on(async {
++        let mut encoder = ZstdEncoder::new(BufReader::new(Cursor::new(&input)));
++        let mut output = Vec::new();
++        encoder.read_to_end(&mut output).await.unwrap();
++        output
++    });
++
++    println!(
++        "upload compression sample: {} bytes -> {} bytes ({:.1}% smaller)",
++        input.len(),
++        compressed.len(),
++        100.0 * (1.0 - compressed.len() as f64 / input.len() as f64),
++    );
++
++    let mut group = criterion.benchmark_group("upload_compression");
++    group.throughput(Throughput::Bytes(input.len() as u64));
++
++    group.bench_with_input(
++        BenchmarkId::new("encode_zstd", input.len()),
++        &input,
++        |bencher, input| {
++            bencher.to_async(&runtime).iter(|| async {
++                let mut encoder = ZstdEncoder::new(BufReader::new(Cursor::new(input)));
++                let mut output = Vec::with_capacity(compressed.len());
++                encoder.read_to_end(&mut output).await.unwrap();
++                black_box(output);
++            });
++        },
++    );
++
++    group.bench_with_input(
++        BenchmarkId::new("decode_zstd", compressed.len()),
++        &compressed,
++        |bencher, compressed| {
++            bencher.to_async(&runtime).iter(|| async {
++                let mut decoder = ZstdDecoder::new(BufReader::new(Cursor::new(compressed)));
++                let mut output = Vec::with_capacity(input.len());
++                decoder.read_to_end(&mut output).await.unwrap();
++                black_box(output);
++            });
++        },
++    );
++
++    group.finish();
++}
++
++criterion_group!(benches, bench_upload_compression);
++criterion_main!(benches);
+diff --git a/client/src/api/mod.rs b/client/src/api/mod.rs
+index 35c6d328..1366522c 100644
+--- a/client/src/api/mod.rs
++++ b/client/src/api/mod.rs
+@@ -2,6 +2,7 @@ use std::error::Error as StdError;
+ use std::fmt;
+ 
+ use anyhow::Result;
++use async_compression::tokio::bufread::ZstdEncoder;
+ use bytes::Bytes;
+ use const_format::formatcp;
+ use displaydoc::Display;
+@@ -14,13 +15,16 @@ use reqwest::{
+     header::{AUTHORIZATION, HeaderMap, HeaderValue, USER_AGENT},
+ };
+ use serde::Deserialize;
++use tokio::io::BufReader;
++use tokio_util::io::{ReaderStream, StreamReader};
+ 
+ use crate::config::ServerConfig;
+ use crate::version::ATTIC_DISTRIBUTOR;
+ use attic::api::v1::cache_config::{CacheConfig, CreateCacheRequest};
+ use attic::api::v1::get_missing_paths::{GetMissingPathsRequest, GetMissingPathsResponse};
+ use attic::api::v1::upload_path::{
+-    ATTIC_NAR_INFO, ATTIC_NAR_INFO_PREAMBLE_SIZE, UploadPathNarInfo, UploadPathResult,
++    ATTIC_NAR_COMPRESSION, ATTIC_NAR_INFO, ATTIC_NAR_INFO_PREAMBLE_SIZE, UploadCompression,
++    UploadPathNarInfo, UploadPathResult,
+ };
+ use attic::cache::CacheName;
+ use attic::nix_store::StorePathHash;
+@@ -174,6 +178,7 @@ impl ApiClient {
+         nar_info: UploadPathNarInfo,
+         stream: S,
+         force_preamble: bool,
++        compression: Option<UploadCompression>,
+     ) -> Result<Option<UploadPathResult>>
+     where
+         S: TryStream<Ok = Bytes> + Send + Sync + 'static,
+@@ -184,21 +189,37 @@ impl ApiClient {
+ 
+         let mut req = self.client.put(endpoint);
+ 
+-        if force_preamble || upload_info_json.len() >= NAR_INFO_PREAMBLE_THRESHOLD {
+-            let preamble = Bytes::from(upload_info_json);
+-            let preamble_len = preamble.len();
+-            let preamble_stream = stream::once(future::ok(preamble));
++        let use_preamble = force_preamble || upload_info_json.len() >= NAR_INFO_PREAMBLE_THRESHOLD;
++        let preamble_len = upload_info_json.len();
++        let body_stream = if use_preamble {
++            let preamble_stream = stream::once(future::ok(Bytes::copy_from_slice(
++                upload_info_json.as_bytes(),
++            )));
++            preamble_stream.chain(stream.into_stream()).left_stream()
++        } else {
++            stream.into_stream().right_stream()
++        };
+ 
+-            let chained = preamble_stream.chain(stream.into_stream());
+-            req = req
+-                .header(ATTIC_NAR_INFO_PREAMBLE_SIZE, preamble_len)
+-                .body(Body::wrap_stream(chained));
++        if use_preamble {
++            req = req.header(ATTIC_NAR_INFO_PREAMBLE_SIZE, preamble_len);
+         } else {
+-            req = req
+-                .header(ATTIC_NAR_INFO, HeaderValue::from_str(&upload_info_json)?)
+-                .body(Body::wrap_stream(stream));
++            req = req.header(ATTIC_NAR_INFO, HeaderValue::from_str(&upload_info_json)?);
+         }
+ 
++        req = match compression {
++            Some(UploadCompression::Zstd) => {
++                let reader = StreamReader::new(
++                    body_stream.map_err(|e| std::io::Error::other(e.into().to_string())),
++                );
++                let encoder = ZstdEncoder::new(BufReader::new(reader));
++                let compressed = ReaderStream::new(encoder);
++
++                req.header(ATTIC_NAR_COMPRESSION, UploadCompression::Zstd.as_str())
++                    .body(Body::wrap_stream(compressed))
++            }
++            None => req.body(Body::wrap_stream(body_stream)),
++        };
++
+         let res = req.send().await?;
+ 
+         if res.status().is_success() {
+diff --git a/client/src/command/login.rs b/client/src/command/login.rs
+index 9abcea75..33b2eb99 100644
+--- a/client/src/command/login.rs
++++ b/client/src/command/login.rs
+@@ -44,6 +44,7 @@ pub async fn run(opts: Opts) -> Result<()> {
+             sub.name.to_owned(),
+             ServerConfig {
+                 endpoint: sub.endpoint.to_owned(),
++                upload_compression: true,
+                 token: sub
+                     .token
+                     .to_owned()
+diff --git a/client/src/command/push.rs b/client/src/command/push.rs
+index d2857a70..bc7d2b3a 100644
+--- a/client/src/command/push.rs
++++ b/client/src/command/push.rs
+@@ -11,7 +11,7 @@ use crate::api::ApiClient;
+ use crate::cache::{CacheName, CacheRef, ServerName};
+ use crate::cli::Opts;
+ use crate::config::Config;
+-use crate::push::{PushConfig, PushSessionConfig, Pusher};
++use crate::push::{PushConfig, PushSessionConfig, Pusher, select_upload_compression};
+ use attic::nix_store::NixStore;
+ 
+ /// Push closures to a binary cache.
+@@ -157,9 +157,15 @@ pub async fn run(opts: Opts) -> Result<()> {
+         api.set_endpoint(api_endpoint)?;
+     }
+ 
++    let upload_compression = select_upload_compression(
++        server.upload_compression,
++        cache_config.upload_compression.as_deref(),
++    );
++
+     let push_config = PushConfig {
+         num_workers: sub.jobs,
+         force_preamble: sub.force_preamble,
++        upload_compression,
+     };
+ 
+     let mp = MultiProgress::new();
+diff --git a/client/src/command/watch_store.rs b/client/src/command/watch_store.rs
+index eab113a2..c78d5f74 100644
+--- a/client/src/command/watch_store.rs
++++ b/client/src/command/watch_store.rs
+@@ -11,7 +11,7 @@ use crate::api::ApiClient;
+ use crate::cache::CacheRef;
+ use crate::cli::Opts;
+ use crate::config::Config;
+-use crate::push::{PushConfig, PushSessionConfig, Pusher};
++use crate::push::{PushConfig, PushSessionConfig, Pusher, select_upload_compression};
+ use attic::nix_store::{NixStore, StorePath};
+ 
+ /// Watch the Nix Store for new paths and upload them to a binary cache.
+@@ -62,9 +62,15 @@ pub async fn run(opts: Opts) -> Result<()> {
+         api.set_endpoint(api_endpoint)?;
+     }
+ 
++    let upload_compression = select_upload_compression(
++        server.upload_compression,
++        cache_config.upload_compression.as_deref(),
++    );
++
+     let push_config = PushConfig {
+         num_workers: sub.jobs,
+         force_preamble: sub.force_preamble,
++        upload_compression,
+     };
+ 
+     let push_session_config = PushSessionConfig {
+diff --git a/client/src/config.rs b/client/src/config.rs
+index 2665ff36..4c58a4df 100644
+--- a/client/src/config.rs
++++ b/client/src/config.rs
+@@ -52,10 +52,17 @@ pub struct ConfigData {
+ #[derive(Debug, Clone, Deserialize, Serialize)]
+ pub struct ServerConfig {
+     pub endpoint: String,
++    #[serde(rename = "upload-compression")]
++    #[serde(default = "default_upload_compression")]
++    pub upload_compression: bool,
+     #[serde(flatten)]
+     pub token: Option<ServerTokenConfig>,
+ }
+ 
++fn default_upload_compression() -> bool {
++    true
++}
++
+ impl ServerConfig {
+     pub fn token(&self) -> Result<Option<String>> {
+         self.token.as_ref().map(|token| token.get()).transpose()
+@@ -224,3 +231,35 @@ fn get_config_path() -> Result<PathBuf> {
+ 
+     Ok(config_path)
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn upload_compression_defaults_to_enabled() {
++        let config: ConfigData = toml::from_str(
++            r#"
++            [servers.example]
++            endpoint = "https://attic.example/"
++            "#,
++        )
++        .unwrap();
++
++        assert!(config.servers.values().next().unwrap().upload_compression);
++    }
++
++    #[test]
++    fn upload_compression_can_be_disabled_per_server() {
++        let config: ConfigData = toml::from_str(
++            r#"
++            [servers.example]
++            endpoint = "https://attic.example/"
++            upload-compression = false
++            "#,
++        )
++        .unwrap();
++
++        assert!(!config.servers.values().next().unwrap().upload_compression);
++    }
++}
+diff --git a/client/src/push.rs b/client/src/push.rs
+index 1329f307..d8c3dd7c 100644
+--- a/client/src/push.rs
++++ b/client/src/push.rs
+@@ -34,7 +34,9 @@ use tokio::time;
+ 
+ use crate::api::ApiClient;
+ use attic::api::v1::cache_config::CacheConfig;
+-use attic::api::v1::upload_path::{UploadPathNarInfo, UploadPathResult, UploadPathResultKind};
++use attic::api::v1::upload_path::{
++    UploadCompression, UploadPathNarInfo, UploadPathResult, UploadPathResultKind,
++};
+ use attic::cache::CacheName;
+ use attic::error::AtticResult;
+ use attic::nix_store::{NixStore, StorePath, StorePathHash, ValidPathInfo};
+@@ -42,6 +44,19 @@ use attic::nix_store::{NixStore, StorePath, StorePathHash, ValidPathInfo};
+ type JobSender = channel::Sender<ValidPathInfo>;
+ type JobReceiver = channel::Receiver<ValidPathInfo>;
+ 
++pub fn select_upload_compression(
++    enabled: bool,
++    supported: Option<&[UploadCompression]>,
++) -> Option<UploadCompression> {
++    if enabled
++        && supported.is_some_and(|compressions| compressions.contains(&UploadCompression::Zstd))
++    {
++        Some(UploadCompression::Zstd)
++    } else {
++        None
++    }
++}
++
+ /// Configuration for pushing store paths.
+ #[derive(Clone, Copy, Debug)]
+ pub struct PushConfig {
+@@ -50,6 +65,9 @@ pub struct PushConfig {
+ 
+     /// Whether to always include the upload info in the PUT payload.
+     pub force_preamble: bool,
++
++    /// Compression to apply to upload bodies.
++    pub upload_compression: Option<UploadCompression>,
+ }
+ 
+ /// Configuration for a push session.
+@@ -251,6 +269,7 @@ impl Pusher {
+                 &cache,
+                 mp.clone(),
+                 config.force_preamble,
++                config.upload_compression,
+             )
+             .await;
+ 
+@@ -501,6 +520,7 @@ pub async fn upload_path(
+     cache: &CacheName,
+     mp: MultiProgress,
+     force_preamble: bool,
++    upload_compression: Option<UploadCompression>,
+ ) -> Result<()> {
+     let path = &path_info.path;
+     let upload_info = {
+@@ -563,7 +583,7 @@ pub async fn upload_path(
+ 
+     let start = Instant::now();
+     match api
+-        .upload_path(upload_info, nar_stream, force_preamble)
++        .upload_path(upload_info, nar_stream, force_preamble, upload_compression)
+         .await
+     {
+         Ok(r) => {
+@@ -642,3 +662,21 @@ fn average_speed(bytes: u64, duration: Duration) -> String {
+     let speed = bytes as f64 * 1000_f64 / duration.as_millis() as f64;
+     format!("{}/s", HumanBytes(speed as u64))
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn compression_requires_client_opt_in_and_server_capability() {
++        assert_eq!(select_upload_compression(true, None), None);
++        assert_eq!(
++            select_upload_compression(false, Some(&[UploadCompression::Zstd])),
++            None
++        );
++        assert_eq!(
++            select_upload_compression(true, Some(&[UploadCompression::Zstd])),
++            Some(UploadCompression::Zstd)
++        );
++    }
++}
+diff --git a/integration-tests/basic/default.nix b/integration-tests/basic/default.nix
+index 8a377ce8..d91bb1d4 100644
+--- a/integration-tests/basic/default.nix
++++ b/integration-tests/basic/default.nix
+@@ -6,7 +6,7 @@ let
+ 
+   cmd = {
+     atticadm = ". /etc/atticd.env && export ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64 && atticd-atticadm";
+-    atticd = ". /etc/atticd.env && export ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64 && atticd -f ${serverConfigFile}";
++    atticd = ". /etc/atticd.env && systemd-run --wait --pipe --property=DynamicUser=yes --property=User=atticd --property=StateDirectory=atticd --setenv=ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64=\\\"$ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64\\\" atticd -f ${serverConfigFile}";
+   };
+ 
+   makeTestDerivation = pkgs.writeShellScript "make-drv" ''
+@@ -66,7 +66,7 @@ let
+         '';
+ 
+         services.atticd.settings = {
+-          database.url = "postgresql:///attic?host=/run/postgresql";
++          database.url = "postgresql://atticd@localhost/attic?host=/run/postgresql";
+         };
+       };
+       testScriptPost = ''
+@@ -188,11 +188,48 @@ in {
+       };
+ 
+       client = {
+-        environment.systemPackages = [ pkgs.attic ];
++        environment.systemPackages = [ pkgs.attic pkgs.python3 ];
++      };
++
++      proxy = {
++        services.nginx = {
++          enable = true;
++          commonHttpConfig = ''
++            log_format upload '$request_method $uri $http_x_attic_nar_compression';
++          '';
++          virtualHosts = {
++            compressed = {
++              listen = [ { addr = "0.0.0.0"; port = 8081; } ];
++              locations."/" = {
++                proxyPass = "http://server:8080";
++                extraConfig = ''
++                  proxy_set_header Host $host:$server_port;
++                  access_log /var/log/nginx/compressed.log upload;
++                '';
++              };
++            };
++            legacy = {
++              listen = [ { addr = "0.0.0.0"; port = 8082; } ];
++              locations."/" = {
++                proxyPass = "http://server:8080";
++                extraConfig = ''
++                  proxy_set_header Host $host:$server_port;
++                  access_log /var/log/nginx/legacy.log upload;
++                  sub_filter '"upload_compression"' '"unknown_upload_compression"';
++                  sub_filter_types application/json;
++                  sub_filter_once off;
++                '';
++              };
++            };
++          };
++        };
++
++        networking.firewall.allowedTCPPorts = [ 8081 8082 ];
+       };
+     };
+ 
+     testScript = ''
++      import shlex
+       import time
+ 
+       start_all()
+@@ -201,12 +238,19 @@ in {
+       ${storageModules.${config.storage}.testScript or ""}
+ 
+       server.wait_for_unit('atticd.service')
++      proxy.wait_for_unit('nginx.service')
+       client.wait_until_succeeds("curl -sL http://server:8080", timeout=40)
++      client.wait_until_succeeds("curl -sL http://proxy:8081", timeout=40)
++      client.wait_until_succeeds("curl -sL http://proxy:8082", timeout=40)
+ 
+       root_token = server.succeed("${cmd.atticadm} make-token --sub 'e2e-root' --validity '1 month' --push '*' --pull '*' --delete '*' --create-cache '*' --destroy-cache '*' --configure-cache '*' --configure-cache-retention '*' </dev/null").strip()
+       readonly_token = server.succeed("${cmd.atticadm} make-token --sub 'e2e-root' --validity '1 month' --pull 'test' </dev/null").strip()
+ 
+       client.succeed(f"attic login --set-default root http://server:8080 {root_token}")
++      client.succeed(f"attic login compressed http://proxy:8081 {root_token}")
++      client.succeed(f"attic login disabled http://proxy:8081 {root_token}")
++      client.succeed("sed -i '/\\[servers.disabled\\]/,/^\\[/{s/upload-compression = true/upload-compression = false/}' ~/.config/attic/config.toml")
++      client.succeed(f"attic login legacy http://proxy:8082 {root_token}")
+       client.succeed(f"attic login readonly http://server:8080 {readonly_token}")
+       client.succeed("attic login anon http://server:8080")
+ 
+@@ -216,16 +260,17 @@ in {
+       with subtest("Check that we can create a cache"):
+           client.succeed("attic cache create test")
+ 
+-      with subtest("Check that we can push a path"):
++      with subtest("Check that a negotiated upload is compressed"):
+           client.succeed("${makeTestDerivation} test.nix")
+           test_file = client.succeed("nix-build --no-out-link test.nix").strip()
+           test_file_hash = test_file.removeprefix("/nix/store/")[:32]
+ 
+-          client.succeed(f"attic push test {test_file}")
++          client.succeed(f"attic push compressed:test {test_file}")
++          proxy.succeed("grep -E '^PUT /_api/v1/upload-path zstd$' /var/log/nginx/compressed.log")
+           client.succeed(f"nix-store --delete {test_file}")
+           client.fail(f"ls {test_file}")
+ 
+-      with subtest("Check that we can pull a path"):
++      with subtest("Check that we can pull a compressed upload"):
+           client.succeed("attic use readonly:test")
+           client.succeed(f"nix-store -r {test_file}")
+           client.succeed(f"grep hello {test_file}")
+@@ -234,6 +279,40 @@ in {
+           client.fail(f"attic push readonly:test {test_file}")
+           client.fail(f"attic push anon:test {test_file} 2>&1")
+ 
++      with subtest("Check that per-server compression can be disabled"):
++          client.succeed("${makeTestDerivation} disabled.nix")
++          disabled_file = client.succeed("nix-build --no-out-link disabled.nix").strip()
++          proxy.succeed("truncate -s 0 /var/log/nginx/compressed.log")
++          client.succeed(f"attic push disabled:test {disabled_file}")
++          proxy.succeed("grep -E '^PUT /_api/v1/upload-path -$' /var/log/nginx/compressed.log")
++
++      with subtest("Check that absent server capability uses a legacy upload"):
++          client.succeed("${makeTestDerivation} legacy.nix")
++          legacy_file = client.succeed("nix-build --no-out-link legacy.nix").strip()
++          client.succeed(f"attic push legacy:test {legacy_file}")
++          proxy.succeed("grep -E '^PUT /_api/v1/upload-path -$' /var/log/nginx/legacy.log")
++
++      with subtest("Check that an old-style uncompressed request remains accepted"):
++          client.succeed("${makeTestDerivation} raw.nix")
++          raw_file = client.succeed("nix-build --no-out-link raw.nix").strip()
++          client.succeed(f"nix-store --dump {raw_file} > raw.nar")
++          raw_hash = client.succeed("nix-hash --type sha256 --flat --base32 raw.nar").strip()
++          raw_size = int(client.succeed("stat -c %s raw.nar").strip())
++          raw_store_hash = raw_file.removeprefix("/nix/store/")[:32]
++          raw_info = client.succeed(f"python3 -c 'import json; print(json.dumps({{\"cache\":\"test\",\"store_path_hash\":\"{raw_store_hash}\",\"store_path\":\"{raw_file}\",\"references\":[],\"system\":None,\"deriver\":None,\"sigs\":[],\"ca\":None,\"nar_hash\":\"sha256:{raw_hash}\",\"nar_size\":{raw_size}}}))'").strip()
++          raw_info_header = shlex.quote(f"X-Attic-Nar-Info: {raw_info}")
++          client.succeed(f"curl --fail-with-body -X PUT -H 'Authorization: Bearer {root_token}' -H {raw_info_header} --data-binary @raw.nar http://server:8080/_api/v1/upload-path")
++
++      with subtest("Check that malformed compressed uploads fail cleanly"):
++          malformed_status = client.succeed(f"printf broken | curl -sS -o malformed-response.json -w '%{{http_code}}' -X PUT -H 'Authorization: Bearer {root_token}' -H 'X-Attic-Nar-Compression: zstd' -H 'X-Attic-Nar-Info: {{}}' --data-binary @- http://server:8080/_api/v1/upload-path").strip()
++          assert malformed_status == "400", f"expected HTTP 400, got {malformed_status}"
++          client.succeed("grep -F '\"code\":400' malformed-response.json")
++
++      with subtest("Check that unknown upload compression fails cleanly"):
++          unknown_status = client.succeed(f"printf broken | curl -sS -o unknown-response.json -w '%{{http_code}}' -X PUT -H 'Authorization: Bearer {root_token}' -H 'X-Attic-Nar-Compression: gzip' -H 'X-Attic-Nar-Info: {{}}' --data-binary @- http://server:8080/_api/v1/upload-path").strip()
++          assert unknown_status == "400", f"expected HTTP 400, got {unknown_status}"
++          client.succeed("grep -F '\"code\":400' unknown-response.json")
++
+       with subtest("Check that we can push a list of paths from stdin"):
+           paths = []
+           for i in range(10):
+@@ -275,10 +354,12 @@ in {
+           assert files.strip() == "", "Some files remain after GC: " + files
+       ''}
+ 
+-      with subtest("Check that we can include the upload info in the payload"):
++      with subtest("Check that compressed uploads can include the upload info in the payload"):
+           client.succeed("${makeTestDerivation} test2.nix")
+-          test2_file = client.succeed("nix-build --no-out-link test2.nix")
+-          client.succeed(f"attic push --force-preamble test {test2_file}")
++          test2_file = client.succeed("nix-build --no-out-link test2.nix").strip()
++          proxy.succeed("truncate -s 0 /var/log/nginx/compressed.log")
++          client.succeed(f"attic push --force-preamble compressed:test {test2_file}")
++          proxy.succeed("grep -E '^PUT /_api/v1/upload-path zstd$' /var/log/nginx/compressed.log")
+           client.succeed(f"nix-store --delete {test2_file}")
+           client.succeed(f"nix-store -r {test2_file}")
+ 
+diff --git a/server/src/api/v1/cache_config.rs b/server/src/api/v1/cache_config.rs
+index d4aa4093..c8187b1f 100644
+--- a/server/src/api/v1/cache_config.rs
++++ b/server/src/api/v1/cache_config.rs
+@@ -15,6 +15,7 @@ use crate::{RequestState, State};
+ use attic::api::v1::cache_config::{
+     CacheConfig, CreateCacheRequest, KeypairConfig, RetentionPeriodConfig,
+ };
++use attic::api::v1::upload_path::UploadCompression;
+ use attic::cache::CacheName;
+ use attic::signing::NixKeypair;
+ 
+@@ -51,6 +52,7 @@ pub(crate) async fn get_cache_config(
+         priority: Some(cache.priority),
+         upstream_cache_key_names: Some(cache.upstream_cache_key_names.0),
+         retention_period: Some(retention_period_config),
++        upload_compression: Some(vec![UploadCompression::Zstd]),
+     }))
+ }
+ 
+diff --git a/server/src/api/v1/upload_path.rs b/server/src/api/v1/upload_path.rs
+index 245f4d19..34a93bff 100644
+--- a/server/src/api/v1/upload_path.rs
++++ b/server/src/api/v1/upload_path.rs
+@@ -1,12 +1,11 @@
+ use std::io;
+-
+ use std::io::Cursor;
+ use std::marker::Unpin;
+ use std::sync::Arc;
+ 
+ use anyhow::anyhow;
+ use async_compression::Level as CompressionLevel;
+-use async_compression::tokio::bufread::{BrotliEncoder, XzEncoder, ZstdEncoder};
++use async_compression::tokio::bufread::{BrotliEncoder, XzEncoder, ZstdDecoder, ZstdEncoder};
+ use axum::{
+     body::Body,
+     extract::{Extension, Json},
+@@ -20,7 +19,7 @@ use sea_orm::ActiveValue::Set;
+ use sea_orm::entity::prelude::*;
+ use sea_orm::{QuerySelect, TransactionTrait};
+ use sha2::{Digest, Sha256};
+-use tokio::io::{AsyncBufRead, AsyncReadExt};
++use tokio::io::{AsyncBufRead, AsyncReadExt, BufReader};
+ use tokio::sync::Semaphore;
+ use tokio::task::spawn;
+ use tokio_util::io::StreamReader;
+@@ -34,8 +33,8 @@ use crate::narinfo::Compression;
+ use crate::storage::StorageBackend;
+ use crate::{RequestState, State};
+ use attic::api::v1::upload_path::{
+-    ATTIC_NAR_INFO, ATTIC_NAR_INFO_PREAMBLE_SIZE, UploadPathNarInfo, UploadPathResult,
+-    UploadPathResultKind,
++    ATTIC_NAR_COMPRESSION, ATTIC_NAR_INFO, ATTIC_NAR_INFO_PREAMBLE_SIZE, UploadCompression,
++    UploadPathNarInfo, UploadPathResult, UploadPathResultKind,
+ };
+ use attic::chunking::chunk_stream;
+ use attic::hash::Hash;
+@@ -90,8 +89,23 @@ pub(crate) async fn upload_path(
+     body: Body,
+ ) -> ServerResult<Json<UploadPathResult>> {
+     let stream = body.into_data_stream();
+-    let mut stream =
+-        StreamReader::new(stream.map(|r| r.map_err(|e| io::Error::other(e.to_string()))));
++    let stream = StreamReader::new(stream.map(|r| r.map_err(|e| io::Error::other(e.to_string()))));
++    let mut stream: Box<dyn AsyncBufRead + Send + Unpin> = match headers.get(ATTIC_NAR_COMPRESSION)
++    {
++        Some(value) if value == UploadCompression::Zstd.as_str() => {
++            Box::new(BufReader::new(ZstdDecoder::new(BufReader::new(stream))))
++        }
++        Some(value) => {
++            let compression = value.to_str().map_err(|_| {
++                ErrorKind::RequestError(anyhow!("{} has invalid encoding", ATTIC_NAR_COMPRESSION))
++            })?;
++            return Err(ErrorKind::RequestError(anyhow!(
++                "Unsupported upload compression: {compression}"
++            ))
++            .into());
++        }
++        None => Box::new(BufReader::new(stream)),
++    };
+ 
+     let upload_info: UploadPathNarInfo = {
+         if let Some(preamble_size_bytes) = headers.get(ATTIC_NAR_INFO_PREAMBLE_SIZE) {
+@@ -751,3 +765,24 @@ impl UploadPathNarInfoExt for UploadPathNarInfo {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use async_compression::tokio::bufread::ZstdEncoder;
++    use tokio::io::{AsyncReadExt, BufReader};
++
++    #[tokio::test]
++    async fn decodes_zstd_upload_body() {
++        let input = b"nar payload that compresses nar payload that compresses";
++        let mut encoder = ZstdEncoder::new(BufReader::new(Cursor::new(input)));
++        let mut compressed = Vec::new();
++        encoder.read_to_end(&mut compressed).await.unwrap();
++
++        let mut decoder = ZstdDecoder::new(BufReader::new(Cursor::new(compressed)));
++        let mut decoded = Vec::new();
++        decoder.read_to_end(&mut decoded).await.unwrap();
++
++        assert_eq!(decoded, input);
++    }
++}

@@ -17,6 +17,8 @@ let
       trustedSigners;
 in
 {
+  imports = [ ./attic-patched.nix ];
+
   # Dedicated system user/group so the sops secret can be owned readably
   # (DynamicUser would get an unpredictable UID the secret can't be owned to).
   users.groups.attic-watch-store = {};
