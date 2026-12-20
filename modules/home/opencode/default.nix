@@ -180,6 +180,17 @@ in
       '';
     } // {
       "reverse-engineer-anything" = "${rea}/skills/reverse-engineer-anything";
+      "deploy" = ''
+        ---
+        name: deploy
+        description: Deploy configuration changes to every relevant machine
+        ---
+
+        Deploy on each relevant machine after going through the deploy context rules.
+        - Find the machines that include the changed modules; skip irrelevant or offline hosts and report them.
+        - Commit and push first if another host will build from the repo.
+        - Run `deploy -s` from the native build host for each target, in parallel where independent, and run any requested post-deploy commands on those hosts.
+      '';
     };
     context = ''
       - NEVER include your own emotes in your responses.
