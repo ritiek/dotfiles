@@ -247,12 +247,21 @@ in
         Timed-out jobs are retried automatically and keep finished work in the cache.
     ''
     + lib.optionalString hasBifrostKey ''
-      - `bifrost` is a code-mode MCP gateway: specialized servers sit behind it
-        (nixos/context7 docs, github, homeassistant, immich photos, paperless documents,
-        open_design, kindly_web_search, playwright browsers, bifrost_admin).
-        `listToolFiles` lists them, `readToolFile` gives a server's tool signatures, and
-        `executeToolCode` calls them. Check `listToolFiles` before saying a tool is
-        unavailable.
+      - `bifrost` is a code-mode MCP gateway: its servers (nixos, context7, github,
+        homeassistant, immich, paperless, open_design, kindly_web_search, playwright_alcove,
+        playwright_lightpanda, bifrost_admin) are reached through the `execute` tool only:
+        - `tools.bifrost.listToolFiles({})` lists `servers/*.pyi`, and
+          `tools.bifrost.readToolFile({ fileName: "servers/github.pyi" })` (argument is
+          `fileName`, not `file`) returns that server's exact signatures. Read it first.
+        - `tools.bifrost.executeToolCode({ code: "..." })` runs Starlark, not Python or JS:
+          call server tools directly and `print(...)` (or set `result = ...`) or nothing comes
+          back; JSON is `json.encode`/`json.decode`, there is no `json.dumps`:
+          ```
+          issue = github.issue_read(issue_number=296, method="get", owner="zhaofengli", repo="attic")
+          print(json.encode(issue))
+          ```
+          GitHub search tools take GitHub search syntax in `query` and rate-limit.
+        Check `listToolFiles` before saying a tool is unavailable.
     '';
     commands = {
       rebuild-switch = ''
