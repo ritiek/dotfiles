@@ -245,8 +245,9 @@ in
         alcove's attic cache (`attic-action`, already a substituter on all machines), so once it
         finishes the local `nixos-rebuild`/`deploy` mostly substitutes instead of compiling.
         Timed-out jobs are retried automatically and keep finished work in the cache.
-      - Do not comment on or open GitHub issues, and do not refer to any issues or pull
-        requests on repositories not owned by the user.
+      - Do not comment on or open GitHub issues or pull requests, and do not refer to any
+        issues or pull requests on repositories not owned by the user, unless the user
+        explicitly asks you to open, comment on, or reference them.
     ''
     + lib.optionalString hasBifrostKey ''
       - `bifrost` is a code-mode MCP gateway: its servers (nixos, context7, github,
