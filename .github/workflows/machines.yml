@@ -70,13 +70,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
@@ -135,13 +135,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
@@ -174,13 +174,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
@@ -213,13 +213,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
@@ -258,13 +258,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
@@ -297,13 +297,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
@@ -336,13 +336,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
@@ -375,13 +375,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
@@ -414,13 +414,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
@@ -453,13 +453,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
@@ -492,13 +492,13 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
           endpoint: https://attic.clawsiecats.omg.lol/
           cache: attic-action
           token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
       - name: Push to Attic as paths are built
         run: |
           nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &

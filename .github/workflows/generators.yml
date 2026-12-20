@@ -50,7 +50,6 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -63,6 +62,7 @@ jobs:
             \.img(\.zst)?$
             \.iso$
             -image$
+      - uses: ./.github/actions/patched-attic
 
       - name: "Build: .#minimal-iso"
         run: |
@@ -154,7 +154,6 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -167,6 +166,7 @@ jobs:
             \.img(\.zst)?$
             \.iso$
             -image$
+      - uses: ./.github/actions/patched-attic
 
       - name: "Build: .#pilab-sd"
         run: |
@@ -207,7 +207,6 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -220,6 +219,7 @@ jobs:
             \.img(\.zst)?$
             \.iso$
             -image$
+      - uses: ./.github/actions/patched-attic
 
       - name: "Build: .#keyberry-sd"
         run: |
@@ -260,7 +260,6 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -271,6 +270,7 @@ jobs:
             \.img(\.zst)?$
             \.iso$
             -image$
+      - uses: ./.github/actions/patched-attic
 
       # nix-openwrt builds inside a bubblewrap FHS env, which needs
       # unprivileged user namespaces; Ubuntu 24.04 blocks them via AppArmor
@@ -305,7 +305,6 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -318,6 +317,7 @@ jobs:
             \.img(\.zst)?$
             \.iso$
             -image$
+      - uses: ./.github/actions/patched-attic
 
       - name: "Build: .#zerostash-sd"
         run: |
@@ -340,7 +340,6 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -353,6 +352,7 @@ jobs:
             \.img(\.zst)?$
             \.iso$
             -image$
+      - uses: ./.github/actions/patched-attic
 
       - name: "Build: .#zerokvm-sd"
         run: |
@@ -375,7 +375,6 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -388,6 +387,7 @@ jobs:
             \.img(\.zst)?$
             \.iso$
             -image$
+      - uses: ./.github/actions/patched-attic
 
       - name: "Build: .#radrubble-sd"
         run: |
@@ -410,7 +410,6 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -423,6 +422,7 @@ jobs:
             \.img(\.zst)?$
             \.iso$
             -image$
+      - uses: ./.github/actions/patched-attic
 
       - name: "Build: .#mangoshake-sd"
         run: |
@@ -445,7 +445,6 @@ jobs:
         with:
           use-flakehub: false
 
-      - uses: ./.github/actions/patched-attic
       - name: Setup Attic cache
         uses: ryanccn/attic-action@v0.5.2
         with:
@@ -458,6 +457,7 @@ jobs:
             \.img(\.zst)?$
             \.iso$
             -image$
+      - uses: ./.github/actions/patched-attic
 
       - name: "Build: .#minimachine-minimal-x86_64-sd"
         run: |
