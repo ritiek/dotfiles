@@ -205,6 +205,9 @@
 
   boot.tmp.cleanOnBoot = true;
 
+  # A reset by the watchdog starts macOS, the default startup system.
+  systemd.settings.Manager.RuntimeWatchdogSec = 360;
+
   # Force Wayland on all apps.
   environment.sessionVariables = {
     NIXOS_OZONE_WL = "1";
