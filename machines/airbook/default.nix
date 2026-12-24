@@ -108,6 +108,11 @@
   hardware.opentabletdriver.enable = true;
 
   services = {
+    fstrim = {
+      enable = true;
+      interval = "weekly";
+    };
+
     openssh = {
       enable = true;
       startWhenNeeded = true;
