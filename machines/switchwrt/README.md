@@ -130,7 +130,9 @@ the ONT is a bridge):
 
 - **`192.168.2.0/24` — the ONT's L2.** Devices on the ONT's LAN ports and on
   `GNXS-2.4G`/`GNXS-5G` get their DHCP/gateway from switchwrt's `house`
-  interface: `.250`, pool `.2-.249`, 5 min leases.
+  interface: `.250`, pool `.2-.249`, 5 min leases. `Redmi-Note-11` has a
+  per-host 12 h lease so its DHCP client does not drop/re-associate Wi-Fi at
+  every 5 min lease expiry (see below).
 - **`192.168.3.0/24` — switchwrt's own LAN.** Devices on its `eth1` LAN port
   and the `switchboard-owrt` AP get `.3.1`, pool `.100-.249`, 5 min leases
   (same as the house range, so DHCP option changes reach associated clients
@@ -199,6 +201,14 @@ AP. On any failure it rolls back to DHCP and lets the ONT be the router again.
   scoped rules on the next upgrade, not between upgrades.
 - Dynamic B uses a 5 min house DHCP lease, so clients re-lease quickly after a
   fallback instead of keeping a dead `192.168.2.250` gateway for 12 h.
+- One client exception: `Redmi-Note-11` (`f2:9a:60:b5:34:34`) gets a per-host
+  12 h lease via `dhcp.redmi` in `99-uplink-pppoe`. Android 13 on that phone
+  does not renew before lease expiry when idle; at expiry it deauthenticates
+  and re-associates Wi-Fi and sends a fresh DHCPDISCOVER, so with the 5 min
+  house lease it reconnected every 5 min on both GNXS APs. The rest of the
+  house keeps the 5 min lease. Evidence:
+  `evidence/redmi-note-11-dhcp-lease-reconnect-2026-12-25.md` in the XC220
+  project.
 - Clients that leased from the ONT during State A keep gateway `192.168.2.1`
   after the upgrade (the ONT gives static reservations an infinite lease and
   dynamic ones 7200 s). After a verified B the helper adds a runtime default
@@ -350,6 +360,13 @@ reload_config && ifup wan
   within minutes; roaming between the `.2` GNXS APs and `switchboard-owrt` is a
   subnet change and always re-leases. Evidence:
   `evidence/client-no-internet-dhcp-dns-2026-12-06.md` in the XC220 project.
+- **A phone reconnects every few minutes (Redmi Note 11).** The phone's DHCP
+  client waits for lease expiry (300 s here) instead of renewing early, then
+  re-associates Wi-Fi and sends a fresh DHCPDISCOVER. Give that MAC a longer
+  per-host lease with `dhcp.<name>=host` (`mac`, `leasetime`); the house range
+  stays 5 min. Evidence:
+  `evidence/redmi-note-11-dhcp-lease-reconnect-2026-12-25.md` in the XC220
+  project.
 - **Which physical ONT port is LAN1 vs LAN2 is not reliably labelled.** Bind
   one in the UI, watch for PPPoE; if no PADO, the WAN cable is on the other
   port — rebind. (The bound port is `eth0.3`; the ebtables accept rule

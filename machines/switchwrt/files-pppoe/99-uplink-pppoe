@@ -90,6 +90,15 @@ uci set dhcp.house.dhcpv4='server'
 uci set dhcp.house.dhcp_option='6,192.168.2.250'
 uci set dhcp.house.ra='disabled'
 uci set dhcp.house.dhcpv6='disabled'
+# The Redmi Note 11 (Android 13) does not renew before lease expiry when it is
+# idle; it tears down/re-associates Wi-Fi and sends a fresh DHCPDISCOVER every
+# 5 min, so give that one client a long lease while keeping the 5 min house
+# lease for rollback/DNS propagation.  It uses this randomized MAC on both the
+# 2.4 and 5 GHz GNXS SSIDs.
+uci set dhcp.redmi=host
+uci set dhcp.redmi.name='Redmi-Note-11'
+uci set dhcp.redmi.mac='f2:9a:60:b5:34:34'
+uci set dhcp.redmi.leasetime='12h'
 uci commit dhcp
 
 # House clients are LAN-side: the existing lan zone already has input ACCEPT
