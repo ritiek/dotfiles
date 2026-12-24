@@ -19,6 +19,7 @@
     ./../../../../modules/home/swaync
     ./../../../../modules/home/zen-browser.nix
     ./../../../../modules/home/glava
+    ./../../../../modules/home/feishin
     ./../../../../modules/home/opencode
     ./../../../../modules/home/direnv.nix
     ./../../../../modules/home/rbw.nix
@@ -124,7 +125,6 @@
       lxqt.lxqt-policykit
       nemo
       ffmpeg
-      feishin
       # nur.repos.nltch.spotify-adblock
       inputs.sops-shell.packages.${pkgs.stdenv.hostPlatform.system}.default
     ];

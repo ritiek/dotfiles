@@ -1,0 +1,82 @@
+diff --git a/src/preload/index.ts b/src/preload/index.ts
+index adef215..1f568fe 100644
+--- a/src/preload/index.ts
++++ b/src/preload/index.ts
+@@ -42,6 +42,19 @@ export type PreloadApi = typeof api;
+ if (process.contextIsolated) {
+     try {
+         contextBridge.exposeInMainWorld('api', api);
++        // The web version gets these from settings.js; without them SERVER_LOCK does nothing here.
++        if (localSettings.env.SERVER_LOCK) {
++            for (const key of [
++                'LEGACY_AUTHENTICATION',
++                'REMOTE_URL',
++                'SERVER_LOCK',
++                'SERVER_NAME',
++                'SERVER_TYPE',
++                'SERVER_URL',
++            ] as const) {
++                contextBridge.exposeInMainWorld(key, localSettings.env[key]);
++            }
++        }
+     } catch (error) {
+         console.error(error);
+     }
+diff --git a/src/preload/local-settings.ts b/src/preload/local-settings.ts
+index 2715ca9..f134942 100644
+--- a/src/preload/local-settings.ts
++++ b/src/preload/local-settings.ts
+@@ -85,8 +85,10 @@ const env = {
+     SERVER_LOCK:
+         SERVER_TYPE !== null ? process.env.SERVER_LOCK?.toLocaleLowerCase() === 'true' : false,
+     SERVER_NAME: process.env.SERVER_NAME ?? '',
++    SERVER_PASSWORD: process.env.SERVER_PASSWORD ?? '',
+     SERVER_TYPE,
+     SERVER_URL: process.env.SERVER_URL ?? 'http://',
++    SERVER_USERNAME: process.env.SERVER_USERNAME ?? '',
+     START_MAXIMIZED: undefined as boolean | undefined,
+ };
+ 
+diff --git a/src/renderer/features/login/routes/login-route.tsx b/src/renderer/features/login/routes/login-route.tsx
+index 0826a9d..0292294 100644
+--- a/src/renderer/features/login/routes/login-route.tsx
++++ b/src/renderer/features/login/routes/login-route.tsx
+@@ -1,6 +1,6 @@
+ import isElectron from 'is-electron';
+ import { nanoid } from 'nanoid/non-secure';
+-import { useEffect, useState } from 'react';
++import { useEffect, useRef, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { Navigate } from 'react-router';
+ 
+@@ -107,11 +107,19 @@ const LoginRoute = () => {
+ 
+     const form = useForm({
+         initialValues: {
+-            password: '',
+-            username: '',
++            password: localSettings?.env.SERVER_PASSWORD ?? '',
++            username: localSettings?.env.SERVER_USERNAME ?? '',
+         },
+     });
+ 
++    // Log in with the credentials from the environment, once per visit to this page.
++    const formRef = useRef<HTMLFormElement>(null);
++    useEffect(() => {
++        if (localSettings?.env.SERVER_USERNAME && localSettings.env.SERVER_PASSWORD) {
++            formRef.current?.requestSubmit();
++        }
++    }, []);
++
+     const [signInMethod, setSignInMethod] = useState<JellyfinSignInMethod>('password');
+     const showQuickConnect = serverType === ServerType.JELLYFIN && signInMethod === 'quickConnect';
+ 
+@@ -302,7 +310,7 @@ const LoginRoute = () => {
+             <PageHeader />
+             <Center style={{ height: '100%', width: '100vw' }}>
+                 <Paper p="xl" style={{ maxWidth: '400px', width: '100%' }}>
+-                    <form onSubmit={handleSubmit}>
++                    <form onSubmit={handleSubmit} ref={formRef}>
+                         <Stack gap="xl">
+                             <Stack align="center" gap="md">
+                                 <img

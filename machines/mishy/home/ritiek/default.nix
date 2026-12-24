@@ -39,6 +39,7 @@
     ./../../../../modules/home/zen-browser.nix
     # ./../../../../moduleshome/nixconf/syncthing.nix
     ./../../../../modules/home/glava
+    ./../../../../modules/home/feishin
     ./../../../../modules/home/sioyek.nix
     ./../../../../modules/home/opencode
     # ./../../../../modules/home/pi.nix
@@ -128,7 +129,6 @@
       # XXX: Suffers from: https://github.com/efroemling/ballistica/discussions/697
       # bombsquad
 
-      feishin
       nemo
       calibre
       # protonvpn-gui

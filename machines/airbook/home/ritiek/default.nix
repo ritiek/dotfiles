@@ -29,6 +29,7 @@
     ./../../../../modules/home/jellyfin-mpv-shim.nix
     ./../../../../modules/home/zen-browser.nix
     ./../../../../modules/home/glava
+    ./../../../../modules/home/feishin
     ./../../../../modules/home/sioyek.nix
     ./../../../../modules/home/opencode
     ./../../../../modules/home/direnv.nix
@@ -85,7 +86,6 @@
       nwg-look
       libsForQt5.qt5ct
 
-      feishin
       nemo
       calibre
 
