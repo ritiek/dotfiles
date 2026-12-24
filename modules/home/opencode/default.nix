@@ -97,6 +97,18 @@ let
     TINYFISH_API_KEY = "tinyfish_api.key";
   };
 
+  # For MCP servers reached directly. With a Bifrost key they go through the gateway,
+  # so a machine that has one can leave these out of its secrets file.
+  directSecrets = [
+    "github.token"
+    "paperless.url"
+    "paperless_api.key"
+    "paperless_public.url"
+    "home_assistant.long_lived_token"
+    "searx.url"
+    "lightpanda_cdp.token"
+  ];
+
 in
 {
   sops.secrets = {
@@ -104,14 +116,8 @@ in
     "ocfree.key" = lib.mkIf hasOcfreeKey {};
     "opencode_free.key" = lib.mkIf hasFreeKey {};
     "bifrost_vk.key" = lib.mkIf hasBifrostKey {};
-    "github.token" = {};
-    "paperless.url" = {};
-    "paperless_api.key" = {};
-    "paperless_public.url" = {};
-    "home_assistant.long_lived_token" = {};
-    "searx.url" = {};
-    "lightpanda_cdp.token" = {};
-  } // lib.mapAttrs' (_: s: lib.nameValuePair s {}) envSecrets;
+  } // lib.genAttrs (lib.filter (s: lib.hasInfix "${s}:" secretsContent) directSecrets) (_: {})
+    // lib.mapAttrs' (_: s: lib.nameValuePair s {}) envSecrets;
 
   home.packages = [
     pkgs.uv
