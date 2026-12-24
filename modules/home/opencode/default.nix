@@ -534,13 +534,12 @@ in
             "mcp"
           ];
         };
-      } // lib.optionalAttrs (inputs.artcraft.packages ? ${pkgs.stdenv.hostPlatform.system}) {
-        # Only on machines that declare the photocraft.token secret (mishy).
+        # Only on machines that declare the photocraft.token secret (mishy, airbook).
         photocraft = lib.mkIf (config.sops.secrets ? "photocraft.token") {
           enabled = true;
           type = "local";
           command = [
-            "${inputs.artcraft.packages.${pkgs.stdenv.hostPlatform.system}.photocraft}/bin/photocraft-cli"
+            "${import ../../photocraft.nix { inherit pkgs inputs; }}/bin/photocraft-cli"
             "mcp"
             "--bridge"
             "127.0.0.1:9812"
