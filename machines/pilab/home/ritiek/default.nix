@@ -101,7 +101,7 @@ let
       systemctl start docker-pihole.service
       systemctl start docker-uptime-kuma.service
       systemctl start docker-immich.service
-      systemctl start docker-tubearchivist.service
+      systemctl start autostart-tubearchivist.service
       systemctl start docker-paperless-ngx-webserver.service
       # systemctl start docker-filebrowser-quantum.service
       systemctl start autostart-copyparty.service
@@ -312,7 +312,7 @@ in
         systemctl stop docker-compose-pihole-root.target
         systemctl stop docker-compose-uptime-kuma-root.target
         systemctl stop docker-compose-immich-root.target
-        systemctl stop docker-compose-tubearchivist-root.target
+        systemctl stop autostart-tubearchivist.service docker-compose-tubearchivist-root.target
         systemctl stop docker-compose-paperless-ngx-root.target
         # systemctl stop docker-compose-filebrowser-quantum-root.target
         systemctl stop autostart-copyparty.service docker-compose-copyparty-root.target
