@@ -234,8 +234,8 @@ input {
         tap
         dwt
         natural-scroll
-        accel-speed 0.2
-        accel-profile "adaptive"
+        accel-speed ${if hostName == "airbook" then "0.3" else "0.2"}
+        accel-profile "${if hostName == "airbook" then "flat" else "adaptive"}"
         tap-button-map "left-right-middle"
         scroll-method "two-finger"
         click-method "button-areas"
