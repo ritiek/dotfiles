@@ -513,3 +513,237 @@ jobs:
         run: |
           kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
           tail -n 50 /tmp/attic-watch.log || true
+
+  airbook:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
+
+      - name: "Build: .#airbook"
+        run: |
+          timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.airbook.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
+
+  chocomelt:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
+
+      - name: "Build: .#chocomelt"
+        run: |
+          timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.chocomelt.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
+
+  switchboard:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
+
+      - name: "Build: .#switchboard"
+        run: |
+          timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.switchboard.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
+
+  deskette:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
+
+      - name: "Build: .#deskette"
+        run: |
+          timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.deskette.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
+
+  nixstation:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
+
+      - name: "Build: .#nixstation"
+        run: |
+          timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.nixstation.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true
+
+  bifrost:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+      - uses: ./.github/actions/patched-attic
+      - name: Push to Attic as paths are built
+        run: |
+          nohup attic watch-store attic-action > /tmp/attic-watch.log 2>&1 &
+          echo $! > /tmp/attic-watch.pid
+
+      - name: "Build: .#bifrost-minimal-x86_64"
+        run: |
+          timeout -k 300 17400 nix build --fallback --keep-going .#nixosConfigurations.bifrost-minimal-x86_64.config.system.build.toplevel
+
+      - name: Stop Attic watch-store
+        if: always()
+        run: |
+          kill "$(cat /tmp/attic-watch.pid)" 2>/dev/null || true
+          tail -n 50 /tmp/attic-watch.log || true

@@ -462,3 +462,269 @@ jobs:
       - name: "Build: .#minimachine-minimal-x86_64-sd"
         run: |
           timeout -k 300 17400 nix build .#minimachine-minimal-x86_64-sd
+
+  airbook:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Maximize build space
+        uses: AdityaGarg8/remove-unwanted-software@v5
+        with:
+          verbose: 'true'
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+          remove-large-packages: 'true'
+          remove-cached-tools: 'true'
+          remove-swapfile: 'true'
+      # Derivations are built under /tmp
+      - name: Bind mount /tmp
+        run: |
+          sudo mkdir /mnt/nix /nix
+          sudo chmod 0755 /nix
+          sudo mount --bind /mnt/nix /nix
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
+            -airbook$
+      - uses: ./.github/actions/patched-attic
+
+      - name: "Build: .#airbook-image"
+        run: |
+          timeout -k 300 17400 nix build .#airbook-image
+
+  alcove:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Maximize build space
+        uses: AdityaGarg8/remove-unwanted-software@v5
+        with:
+          verbose: 'true'
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+          remove-large-packages: 'true'
+          remove-cached-tools: 'true'
+          remove-swapfile: 'true'
+      # Derivations are built under /tmp
+      - name: Bind mount /tmp
+        run: |
+          sudo mkdir /mnt/nix /nix
+          sudo chmod 0755 /nix
+          sudo mount --bind /mnt/nix /nix
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
+      - uses: ./.github/actions/patched-attic
+
+      - name: "Build: .#alcove-sd"
+        run: |
+          timeout -k 300 17400 nix build .#alcove-sd
+
+  chocomelt:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Maximize build space
+        uses: AdityaGarg8/remove-unwanted-software@v5
+        with:
+          verbose: 'true'
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+          remove-large-packages: 'true'
+          remove-cached-tools: 'true'
+          remove-swapfile: 'true'
+      # Derivations are built under /tmp
+      - name: Bind mount /tmp
+        run: |
+          sudo mkdir /mnt/nix /nix
+          sudo chmod 0755 /nix
+          sudo mount --bind /mnt/nix /nix
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
+      - uses: ./.github/actions/patched-attic
+
+      - name: "Build: .#chocomelt-sd"
+        run: |
+          timeout -k 300 17400 nix build .#chocomelt-sd
+
+  switchboard:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Maximize build space
+        uses: AdityaGarg8/remove-unwanted-software@v5
+        with:
+          verbose: 'true'
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+          remove-large-packages: 'true'
+          remove-cached-tools: 'true'
+          remove-swapfile: 'true'
+      # Derivations are built under /tmp
+      - name: Bind mount /tmp
+        run: |
+          sudo mkdir /mnt/nix /nix
+          sudo chmod 0755 /nix
+          sudo mount --bind /mnt/nix /nix
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
+      - uses: ./.github/actions/patched-attic
+
+      - name: "Build: .#switchboard-sd"
+        run: |
+          timeout -k 300 17400 nix build .#switchboard-sd
+
+  nixstation:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: "write"
+      contents: "read"
+    steps:
+      - name: Maximize build space
+        uses: AdityaGarg8/remove-unwanted-software@v5
+        with:
+          verbose: 'true'
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+          remove-large-packages: 'true'
+          remove-cached-tools: 'true'
+          remove-swapfile: 'true'
+      # Derivations are built under /tmp
+      - name: Bind mount /tmp
+        run: |
+          sudo mkdir /mnt/nix /nix
+          sudo chmod 0755 /nix
+          sudo mount --bind /mnt/nix /nix
+      - name: Clone Repository
+        uses: actions/checkout@v7
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+        with:
+          use-flakehub: false
+
+      - name: Setup Attic cache
+        uses: ryanccn/attic-action@v0.5.2
+        with:
+          endpoint: https://attic.clawsiecats.omg.lol/
+          cache: attic-action
+          token: ${{ secrets.ATTIC_PUSH_TOKEN }}
+          # Don't upload the multi-GB SD/ISO images (or their intermediate
+          # rootfs images) to Attic; only what they're built from.
+          exclude-paths: |
+            \.img(\.zst)?$
+            \.iso$
+            -image$
+      - uses: ./.github/actions/patched-attic
+
+      - name: "Build: .#nixstation-sd"
+        run: |
+          timeout -k 300 17400 nix build .#nixstation-sd
