@@ -82,6 +82,7 @@
       gdb
       iotop
       sd
+      compsize
       playerctl
       nwg-look
       libsForQt5.qt5ct
