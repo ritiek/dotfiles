@@ -311,7 +311,10 @@ debug {
     render-drm-device "/dev/dri/renderD128"
 }
 '' else if hostName == "airbook" then ''
-// Retina panel: niri picks its native mode and scale.
+// 2560x1600 panel: 1920x1200 of workspace, the same width as mishy's screen.
+output "eDP-1" {
+    scale 1.333333
+}
 '' else ''
 output "eDP-1" {
     mode "1920x1080@60"
@@ -790,11 +793,16 @@ ${if noctalia then ''
     // Brightness (the ScreenPad backlight isn't tied to an output Noctalia knows, so use brightnessctl)
     XF86MonBrightnessUp { spawn "noctalia" "msg" "brightness-up" "eDP-1" "5"; }
     XF86MonBrightnessDown { spawn "noctalia" "msg" "brightness-down" "eDP-1" "5"; }
+${if hostName == "airbook" then ''
+    Shift+XF86MonBrightnessUp { spawn "noctalia" "msg" "keyboard-backlight-up"; }
+    Shift+XF86MonBrightnessDown { spawn "noctalia" "msg" "keyboard-backlight-down"; }
+'' else ''
     Shift+XF86MonBrightnessUp { spawn "brightnessctl" "-d" "asus*screenpad" "set" "5%+"; }
     Shift+XF86MonBrightnessDown { spawn "brightnessctl" "-d" "asus*screenpad" "set" "5%-"; }
+''}
 
-    // Media control
-    XF86AudioPlay allow-when-locked=true { spawn "noctalia" "msg" "media" "play"; }
+    // Media control (the MacBook has one play/pause key, which only sends XF86AudioPlay)
+    XF86AudioPlay allow-when-locked=true { spawn "noctalia" "msg" "media" "${if hostName == "airbook" then "toggle" else "play"}"; }
     XF86AudioPause allow-when-locked=true { spawn "noctalia" "msg" "media" "pause"; }
     F10 allow-when-locked=true { spawn "noctalia" "msg" "media" "toggle"; }
 '' else ''
