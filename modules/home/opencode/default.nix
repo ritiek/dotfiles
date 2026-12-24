@@ -246,9 +246,9 @@ in
         repo (ritiek/dotfiles, e.g. /etc/nixos) such as kernels, browsers or other big compiles,
         prefer GitHub Actions: `git add` only the files you changed, commit, `git push`, then
         trigger `gh workflow run machines.yml --ref <branch>` and follow it with `gh run watch`.
-        It builds the toplevels of mishy, clawsiecats, rig, minimachine, alcove, pilab,
-        keyberry, zerostash, zerokvm, radrubble and mangoshake (not chocomelt; switchwrt-sd
-        builds via `generators.yml`) and pushes each path to
+        It builds the toplevels of every machine (bifrost and minimachine only as their
+        minimal x86_64 cross builds; switchwrt-sd and the other disk images build via
+        `generators.yml`) and pushes each path to
         alcove's attic cache (`attic-action`, already a substituter on all machines), so once it
         finishes the local `nixos-rebuild`/`deploy` mostly substitutes instead of compiling.
         Timed-out jobs are retried automatically and keep finished work in the cache.
