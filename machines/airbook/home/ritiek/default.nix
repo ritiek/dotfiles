@@ -60,5 +60,12 @@
     fd.enable = true;
   };
 
+  # Close what niri started when logging out. Otherwise tray and background programs
+  # (tailscale systray, ntfy) outlive the session and the next login adds a second copy.
+  xdg.configFile."systemd/user/app-niri-.scope.d/logout.conf".text = ''
+    [Unit]
+    PartOf=graphical-session.target
+  '';
+
   xdg.mimeApps.enable = true;
 }
