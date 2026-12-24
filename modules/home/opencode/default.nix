@@ -20,10 +20,10 @@ let
   hasFreeKey = lib.strings.hasInfix "opencode_free.key:" secretsContent;
   # Bifrost virtual key for the gateway on pilab (machines/pilab/compose/bifrost).
   hasBifrostKey = lib.strings.hasInfix "bifrost_vk.key:" secretsContent;
-  # mishy goes through the public clawsiecats vhost (machines/clawsiecats/services)
+  # The laptops go through the public clawsiecats vhost (machines/clawsiecats/services)
   # rather than the tailnet address, which is the only route when off-tailnet.
   bifrostURL =
-    if hostName == "mishy"
+    if builtins.elem hostName [ "mishy" "airbook" ]
     then "https://bifrost.clawsiecats.omg.lol"
     else "http://pilab.lion-zebra.ts.net:3639";
 
@@ -204,7 +204,7 @@ in
         you run it from, so pick that machine deliberately:
         - x86_64 (mishy, clawsiecats): build and deploy on mishy.
         - aarch64 (alcove, pilab, switchwrt, switchboard, chocomelt, radrubble, keyberry,
-          zerokvm): build AND run `deploy` on alcove, NEVER on mishy. mishy has qemu aarch64
+          zerokvm, airbook): build AND run `deploy` on alcove, NEVER on mishy. mishy has qemu aarch64
           emulation, so such builds silently "work" but crawl; check the target's
           architecture before every build or deploy. alcove is fine for small builds;
           for large ones (kernels, browsers) prefer GitHub Actions, see below.

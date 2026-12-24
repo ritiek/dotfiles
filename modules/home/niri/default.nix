@@ -86,9 +86,9 @@ let
       [ -n "$snap" ] && rm -f "$snap"
     ) </dev/null >/dev/null 2>&1 &
   '';
-  # mishy runs the Noctalia shell, which replaces waybar, swaync, swayosd,
+  # mishy and airbook run the Noctalia shell, which replaces waybar, swaync, swayosd,
   # hyprpaper, hypridle/hyprlock, gammastep and the lxqt polkit agent.
-  noctalia = hostName == "mishy";
+  noctalia = builtins.elem hostName [ "mishy" "airbook" ];
   nvidia = osConfig.hardware.nvidia.enabled or false;
   noctalia-config = (pkgs.formats.toml { }).generate "noctalia-config.toml" {
     shell.polkit_agent = true;
@@ -310,6 +310,8 @@ output "Virtual-1" {
 debug {
     render-drm-device "/dev/dri/renderD128"
 }
+'' else if hostName == "airbook" then ''
+// Retina panel: niri picks its native mode and scale.
 '' else ''
 output "eDP-1" {
     mode "1920x1080@60"
@@ -649,7 +651,7 @@ binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
     // Applications
     Mod+B repeat=false { spawn "zen-beta"; }
-    Mod+Q { spawn "${if pkgs.stdenv.hostPlatform.isAarch64 then "LIBGL_ALWAYS_SOFTWARE=1 " else ""}ghostty"; }
+    Mod+Q { spawn "ghostty"; }
     Mod+C repeat=false { close-window; }
     // Mod+Ctrl+C repeat=false { spawn "sh" "-c" "kill -9 $(niri msg focused-window | jq -r '.pid // empty')"; }
     Mod+Ctrl+C repeat=false { spawn-sh "kill -9 $(niri msg --json focused-window | jq -r '.pid // empty')"; }
