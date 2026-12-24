@@ -78,6 +78,8 @@
   hardware = {
     graphics.enable = true;
     bluetooth.enable = true;
+    # For the XP-Pen Deco mini7: XP-Pen's own driver (programs.xppen on mishy) is x86_64 only.
+    opentabletdriver.enable = true;
   };
 
   services = {

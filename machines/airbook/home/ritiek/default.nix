@@ -2,6 +2,7 @@
 {
   imports = [
     inputs.sops-nix.homeManagerModule
+    ./opentabletdriver.nix
 
     ./../../../../modules/home/sops.nix
     ./../../../../modules/home/nix.nix
