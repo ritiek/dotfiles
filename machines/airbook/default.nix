@@ -1,6 +1,6 @@
 # airbook - MacBook Air M2, running off an external USB SSD (see hw-config.nix
-# and README.md). A trimmed-down mishy: Niri, Noctalia, Ghostty, Zen, OpenCode.
-{ config, pkgs, inputs, ... }:
+# and README.md). Follows mishy, minus what has no aarch64 build or needs its hardware.
+{ config, lib, pkgs, inputs, ... }:
 
 {
   imports = [
@@ -9,19 +9,24 @@
     inputs.sops-nix.nixosModules.sops
     ./../../modules/nix.nix
     ./../../modules/sops.nix
+    ./../../modules/attic-watch-store.nix
     ./../../modules/ssh.nix
+    ./../../modules/yubico-pam.nix
+    ./../../modules/usbip.nix
+    ./../../modules/bluetooth.nix
+    ./../../modules/sunshine.nix
     ./../../modules/wifi/network-manager.nix
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
+    ./../../modules/netbird.nix
+    ./../../modules/3proxy.nix
   ];
 
-  sops.secrets = {
-    ritiek_password_hash.neededForUsers = true;
-    # Shared 3proxy password, read locally by opencode-via / UPSTREAM_3PROXY.
-    "3proxy.users".owner = "ritiek";
-  };
+  sops.secrets.ritiek_password_hash.neededForUsers = true;
 
   networking.hostName = "airbook";
+  # mishy has no firewall. This one goes on other people's Wi-Fi, so open the tailnet only.
+  networking.firewall.trustedInterfaces = [ "tailscale0" ];
   # wpa_supplicant can't do WPA3 on Apple's Broadcom chips.
   networking.networkmanager = {
     wifi.backend = "iwd";
@@ -51,6 +56,9 @@
         "video"
         "audio"
         "input"
+        "dialout"
+        "kvm"
+        "docker"
       ];
       openssh.authorizedKeys.keys = [
         "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINmHZVbmzdVkoONuoeJhfIUDRvbhPeaSkhv0LXuNIyFfAAAAEXNzaDpyaXRpZWtAeXViaWth"
@@ -68,19 +76,36 @@
     git
     wget
     curl
+    screen
     brightnessctl
+    parted
+    gparted
+    xclip
+    xhost
+    xauth
+    parallel
+    libarchive
+    xeyes
+    netdiscover
     usbutils
     libnotify
-    xhost
+    # Needed so the notification icon resolves correctly via icon-theme.cache
+    yubikey-touch-detector
+    lshw
+    pv
+    mesa-demos
+    cpulimit
     xdg-utils
+
+    inputs.rose-pine-hyprcursor.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
-  hardware = {
-    graphics.enable = true;
-    bluetooth.enable = true;
-    # For the XP-Pen Deco mini7: XP-Pen's own driver (programs.xppen on mishy) is x86_64 only.
-    opentabletdriver.enable = true;
-  };
+  # No waydroid: the Asahi kernel is built without binder.
+  virtualisation.docker.enable = true;
+
+  hardware.graphics.enable = true;
+  # For the XP-Pen Deco mini7: XP-Pen's own driver (programs.xppen on mishy) is x86_64 only.
+  hardware.opentabletdriver.enable = true;
 
   services = {
     openssh = {
@@ -89,8 +114,13 @@
       settings = {
         PermitRootLogin = "no";
         PasswordAuthentication = false;
+        X11Forwarding = true;
       };
     };
+    avahi.enable = true;
+    pcscd.enable = true;
+    blueman.enable = true;
+    pipewire.jack.enable = true;
     upower.enable = true;
     udisks2.enable = true;
 
@@ -118,13 +148,33 @@
   programs = {
     nix-index-database.comma.enable = true;
     ssh.startAgent = true;
+    gnupg.agent.enable = true;
     dconf.enable = true;
     zsh.enable = true;
+    traceroute.enable = true;
+    gamemode = {
+      enable = true;
+      enableRenice = true;
+    };
+    yubikey-touch-detector = {
+      enable = true;
+      libnotify = true;
+    };
     # opencode's /terminal runs a prebuilt glibc opencode-pty binary.
     nix-ld.enable = true;
   };
 
   gtk.iconCache.enable = true;
+
+  # Disable blueman autostart for all users
+  environment.etc."xdg/autostart/blueman.desktop" = lib.mkIf config.services.blueman.enable {
+    text = ''
+      [Desktop Entry]
+      Type=Application
+      Name=Blueman Applet
+      Hidden=true
+    '';
+  };
 
   security = {
     sudo.enable = false;
