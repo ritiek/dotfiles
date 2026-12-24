@@ -210,6 +210,13 @@ in
 
   xdg.configFile."noctalia/config.toml" = lib.mkIf noctalia { source = noctalia-config; };
 
+  # Close what niri started when logging out. Otherwise tray and background programs
+  # (tailscale systray, ntfy) outlive the session and the next login adds a second copy.
+  xdg.configFile."systemd/user/app-niri-.scope.d/logout.conf".text = ''
+    [Unit]
+    PartOf=graphical-session.target
+  '';
+
   # xdph (the ScreenCast backend here) hides the pointer unless asked, and
   # Chromium never asks for a mode. 2 = embed the cursor in the captured frames.
   xdg.configFile."hypr/xdph.conf".text = ''
