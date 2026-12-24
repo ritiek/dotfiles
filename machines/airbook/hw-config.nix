@@ -1,0 +1,155 @@
+{ config, pkgs, modulesPath, inputs, ... }:
+
+let
+  inherit (config.system.build) toplevel;
+  systemdBoot = "${pkgs.systemd}/lib/systemd/boot/efi/systemd-bootaa64.efi";
+  # Not repart's own CopyFiles: it follows store paths that are symlinks.
+  rootFs =
+    (pkgs.callPackage ../../modules/radxa-zero3/make-btrfs-fs.nix {
+      storePaths = [ toplevel ];
+      volumeLabel = "airbook";
+      uuid = "b5a1c7de-6c0e-4f0b-9d3e-1f1c2a7e0a1b";
+    }).overrideAttrs (old: {
+      buildCommand = builtins.replaceStrings
+        [ "mkfs.btrfs -L" ] [ "mkfs.btrfs --compress zstd:3 -L" ]
+        old.buildCommand;
+    });
+in
+{
+  imports = [
+    inputs.apple-silicon.nixosModules.default
+    "${modulesPath}/image/repart.nix"
+    ./to-macos.nix
+  ];
+
+  nixpkgs.hostPlatform = "aarch64-linux";
+  hardware.asahi.enable = true;
+
+  # The USB SSD's driver; the Asahi module only lists usb-storage.
+  boot.initrd.availableKernelModules = [ "uas" ];
+  # The root account has no password, so a failed boot would otherwise be a dead end.
+  boot.initrd.systemd.emergencyAccess = true;
+  systemd.services.emergency.environment.SYSTEMD_SULOGIN_FORCE = "1";
+
+  # The SSD first shows up at USB 2 speed, then drops off and returns as a new USB 3 device
+  # a few seconds later. Mounting / before that leaves it on a disk that no longer exists.
+  boot.initrd.systemd.services.wait-usb3 = {
+    description = "Wait for the SSD to reconnect at USB 3 speed";
+    wantedBy = [ "sysroot.mount" ];
+    before = [ "sysroot.mount" ];
+    after = [ "dev-disk-by\\x2dlabel-airbook.device" ];
+    unitConfig.DefaultDependencies = false;
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      for i in $(seq 1 100); do
+        dev=$(readlink -f /dev/disk/by-label/airbook || true)
+        if [ -b "$dev" ]; then
+          p=$(readlink -f "/sys/class/block/$(basename "$dev")" || true)
+          while [ "''${p#/sys/}" != "$p" ] && [ ! -e "$p/speed" ]; do p=$(dirname "$p"); done
+          speed=$(cat "$p/speed" 2>/dev/null || echo 0)
+          [ "''${speed%.*}" -ge 5000 ] && exit 0
+        fi
+        sleep 0.2
+      done
+      echo "SSD did not reach USB 3 speed, continuing anyway"
+    '';
+  };
+
+  boot.loader.systemd-boot = {
+    enable = true;
+    extraInstallCommands = ''
+      # The Mac boots the boot.bin on its internal ESP, not the one on /boot.
+      if [ -e /proc/device-tree/chosen/asahi,efi-system-partition ]; then
+        (
+          set -e
+          PATH=${pkgs.coreutils}/bin:${pkgs.diffutils}/bin:${pkgs.util-linux}/bin
+          esp=$(mktemp -d)
+          mount -t vfat "PARTUUID=$(tr -d '\0' < /proc/device-tree/chosen/asahi,efi-system-partition)" "$esp"
+          trap 'umount "$esp" && rmdir "$esp"' EXIT
+          if ! cmp -s ${config.system.build.m1n1} "$esp/m1n1/boot.bin"; then
+            cp ${config.system.build.m1n1} "$esp/m1n1/boot.bin.new"
+            cp "$esp/m1n1/boot.bin" "$esp/m1n1/boot.bin.old"
+            sync -f "$esp"
+            mv "$esp/m1n1/boot.bin.new" "$esp/m1n1/boot.bin"
+          fi
+        )
+      fi
+    '';
+  };
+
+  fileSystems."/" = {
+    device = "/dev/disk/by-label/airbook";
+    fsType = "btrfs";
+    options = [ "noatime" "compress-force=zstd:3" ];
+    autoResize = true;
+  };
+
+  fileSystems."/boot" = {
+    device = "/dev/disk/by-label/AIRBOOT";
+    fsType = "vfat";
+    # nofail: only rebuilds need it, so a slow USB port shouldn't stop the boot.
+    options = [ "fmask=0077" "dmask=0077" "nofail" ];
+  };
+
+  # Waking from suspend resets the USB controller, which pulls / out from under
+  # the running system: https://github.com/AsahiLinux/linux/issues/497
+  systemd.targets = {
+    sleep.enable = false;
+    suspend.enable = false;
+    hibernate.enable = false;
+    hybrid-sleep.enable = false;
+  };
+
+  # `nix build /etc/nixos#airbook-image`, see README.md for writing it to the SSD.
+  image.repart = {
+    enable = true;
+    name = "airbook";
+    partitions = {
+      "10-esp" = {
+        contents = {
+          "/EFI/BOOT/BOOTAA64.EFI".source = systemdBoot;
+          # Without this copy, rebuilds never update systemd-boot.
+          "/EFI/systemd/systemd-bootaa64.efi".source = systemdBoot;
+          "/EFI/nixos/kernel.efi".source = "${toplevel}/kernel";
+          "/EFI/nixos/initrd.efi".source = "${toplevel}/initrd";
+          "/loader/loader.conf".source = pkgs.writeText "loader.conf" ''
+            timeout 5
+            console-mode keep
+          '';
+          # Named like the entries NixOS writes, so the first rebuild replaces it.
+          "/loader/entries/nixos-generation-1.conf".source = pkgs.writeText "nixos-generation-1.conf" ''
+            title NixOS
+            version Generation 1
+            linux /EFI/nixos/kernel.efi
+            initrd /EFI/nixos/initrd.efi
+            options init=${toplevel}/init ${toString config.boot.kernelParams}
+          '';
+          "/m1n1/boot.bin".source = config.system.build.m1n1;
+        };
+        repartConfig = {
+          Type = "esp";
+          Format = "vfat";
+          Label = "AIRBOOT";
+          SizeMinBytes = "1G";
+        };
+      };
+      "20-root".repartConfig = {
+        Type = "root";
+        Label = "airbook";
+        CopyBlocks = "${rootFs}";
+      };
+    };
+  };
+
+  # First boot of the image: register the store.
+  boot.postBootCommands = ''
+    if [ -f /nix-path-registration ]; then
+      ${config.nix.package.out}/bin/nix-store --load-db < /nix-path-registration &&
+        ${config.nix.package.out}/bin/nix-env -p /nix/var/nix/profiles/system --set /run/current-system &&
+        rm /nix-path-registration
+    fi
+  '';
+}

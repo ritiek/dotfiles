@@ -193,6 +193,13 @@
 
     nixos-hardware.url = "github:NixOS/nixos-hardware";
 
+    # Asahi kernel, U-Boot and audio for airbook (MacBook Air M2).
+    apple-silicon = {
+      url = "github:nix-community/nixos-apple-silicon";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-compat.follows = "flake-compat";
+    };
+
     # PiKVM daemon + the RPi kernel patches zerokvm's kernel is built with
     # (see machines/zerokvm/hw-config.nix). Only zerokvm consumes this.
     # Note that its revision feeds the kernel derivation hash, so bumping it
@@ -521,6 +528,27 @@
         ./machines/mishy/home/ritiek/impermanence.nix
         inputs.impermanence.nixosModules.home-manager.impermanence
         { _module.args.hostName = "mishy-usb"; }
+      ];
+      extraSpecialArgs = { inherit inputs; };
+    };
+
+    nixosConfigurations.airbook = inputs.nixpkgs.lib.nixosSystem {
+      system = "aarch64-linux";
+      modules = [
+        ./machines/airbook
+        ./machines/airbook/hw-config.nix
+      ];
+      specialArgs = { inherit inputs; };
+    };
+
+    homeConfigurations."ritiek@airbook" = inputs.home-manager.lib.homeManagerConfiguration {
+      pkgs = import inputs.nixpkgs {
+        system = "aarch64-linux";
+        # config.allowUnfree = true;
+      };
+      modules = [
+        ./machines/airbook/home/ritiek
+        { _module.args.hostName = "airbook"; }
       ];
       extraSpecialArgs = { inherit inputs; };
     };
@@ -917,6 +945,15 @@
       sshUser = "ritiek";
     };
 
+    deploy.nodes.airbook = {
+      hostname = "airbook.lion-zebra.ts.net";
+      profiles.system = {
+        user = "root";
+        path = inputs.deploy-rs.lib.aarch64-linux.activate.nixos self.nixosConfigurations.airbook;
+      };
+      sshUser = "ritiek";
+    };
+
     deploy.nodes.minimachine-x86_64 = {
       hostname = "minimachine.lion-zebra.ts.net";
       profiles.system = {
@@ -1118,6 +1155,8 @@
       specialArgs = { inherit inputs; };
       format = "raw-efi";
     };
+
+    airbook-image = self.nixosConfigurations.airbook.config.system.build.image;
 
     pilab-sd = self.nixosConfigurations.pilab.config.system.build.sdImage;
 
