@@ -5,6 +5,8 @@ let
     "/etc/machine-id"
     "/etc/ssh/ssh_host_ed25519_key"
     "/etc/ssh/ssh_host_ed25519_key.pub"
+    "/etc/ssh/ssh_host_mldsa44_ed25519_key"
+    "/etc/ssh/ssh_host_mldsa44_ed25519_key.pub"
     "/etc/ssh/ssh_host_rsa_key"
     "/etc/ssh/ssh_host_rsa_key.pub"
   ];
@@ -43,13 +45,6 @@ in
     (map (f: "persist-${utils.escapeSystemdPath "/nix/persist/system${f}"}") persistFiles)
     (_: { restartIfChanged = false; });
 
-  # Only the persisted key types; the default also generates an mldsa44 key that
-  # would land on tmpfs and change on every boot.
-  services.openssh.hostKeys = [
-    { type = "rsa"; bits = 4096; path = "/etc/ssh/ssh_host_rsa_key"; }
-    { type = "ed25519"; path = "/etc/ssh/ssh_host_ed25519_key"; }
-  ];
-
   # Disable sudo as we've no non-root users.
   security.sudo.enable = lib.mkDefault false;
 
@@ -65,6 +60,7 @@ in
     "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEDg65I7F0cj4CFSbIlJ004zwq4IsxtAgyPlzFGXOUOUAAAAEnNzaDpyaXRpZWtAeXViaXNlYQ=="
 
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC8R2qe15XyGUVQSHlPsDg6lE9ekfoB+qRA6jjw9pXD5"
+    (builtins.readFile ./../../modules/paintball.id_mldsa44_ed25519.pub)
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG8pxSJhzTQav5ZHhaqDMy3zMcOBRyXdvNAE2gXM8y6h"
 
     # Deploy key
