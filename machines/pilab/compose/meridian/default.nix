@@ -25,9 +25,21 @@ let
       },
     };
   '';
+  # Meridian drops Claude's thinking on the OpenAI endpoint by default, so
+  # OpenCode through Bifrost showed none.
+  sdkFeatures = pkgs.writeText "sdk-features.json" (builtins.toJSON {
+    openai = {
+      thinking = "adaptive";
+      thinkingPassthrough = true;
+    };
+  });
 in
 {
-  systemd.tmpfiles.rules = [ "d ${configDir} 0750 1000 1000 -" ];
+  systemd.tmpfiles.rules = [
+    "d ${configDir} 0750 1000 1000 -"
+    # Copied only when missing, not mounted: the /settings page writes to it.
+    "C ${configDir}/sdk-features.json 0644 1000 1000 - ${sdkFeatures}"
+  ];
 
   sops.secrets."compose/meridian.env" = {
     sopsFile = ./stack.env;
