@@ -25,7 +25,8 @@
       # https://keys.openpgp.org/vks/v1/by-fingerprint/66FF60997B04845FF4C0CB4FEB6FC9F9FC964257
       # $ gpg --recv-keys 66FF60997B04845FF4C0CB4FEB6FC9F9FC964257
       gpg.ssh.allowedSignersFile = "~/.ssh/allowed_signers";
-      gpg.ssh.defaultKeyCommand = "sh -c 'echo key::$(ssh-add -L)'";
+      # First key in the agent that GitHub can verify: it doesn't support ML-DSA yet.
+      gpg.ssh.defaultKeyCommand = "sh -c 'echo key::$(ssh-add -L | grep -v -m1 ^ssh-mldsa)'";
     };
 
     includes = [

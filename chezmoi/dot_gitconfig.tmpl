@@ -8,8 +8,8 @@
 
 [gpg "ssh"]
   allowedSignersFile = ~/.ssh/allowed_signers
-  # Use first key in ssh-agent.
-  defaultKeyCommand = sh -c 'echo key::$(ssh-add -L)'
+  # Use first key in ssh-agent that GitHub can verify: it doesn't support ML-DSA yet.
+  defaultKeyCommand = sh -c 'echo key::$(ssh-add -L | grep -v -m1 ^ssh-mldsa)'
 
 [commit]
   gpgSign = true
