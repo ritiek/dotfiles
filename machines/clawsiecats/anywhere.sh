@@ -35,6 +35,13 @@ chmod 600 "$BASEDIR"/nix/persist/system/etc/ssh/ssh_host_ed25519_key
 ssh-keygen -y -f \
   "$BASEDIR"/nix/persist/system/etc/ssh/ssh_host_ed25519_key \
   > "$BASEDIR"/nix/persist/system/etc/ssh/ssh_host_ed25519_key.pub
+nix run nixpkgs#sops -- decrypt ./machines/secrets.yaml \
+  --extract '["clawsiecats_ssh_host_mldsa44_ed25519_key"]' \
+  --output "$BASEDIR"/nix/persist/system/etc/ssh/ssh_host_mldsa44_ed25519_key
+chmod 600 "$BASEDIR"/nix/persist/system/etc/ssh/ssh_host_mldsa44_ed25519_key
+ssh-keygen -y -f \
+  "$BASEDIR"/nix/persist/system/etc/ssh/ssh_host_mldsa44_ed25519_key \
+  > "$BASEDIR"/nix/persist/system/etc/ssh/ssh_host_mldsa44_ed25519_key.pub
 
 # Transfer current state of `/etc/nixos/` to the new installation.
 rsync -rl \
