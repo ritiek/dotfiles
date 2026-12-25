@@ -16,6 +16,8 @@
     ./../../modules/3proxy.nix
   ];
 
+  # Read from the persistent path itself: / is a tmpfs.
+  sops.age.keyFile = "/nix/persist/system/var/lib/sops-nix/key.txt";
   sops.secrets = {
     "ritiek.hashedpassword".neededForUsers = true;
     # "rnixbld.id_ed25519" = {

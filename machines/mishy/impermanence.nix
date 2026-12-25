@@ -1,6 +1,9 @@
 { config, lib, ... }:
 
 {
+  # Read from the persistent path itself: / is a tmpfs.
+  sops.age.keyFile = "/nix/persist/system/var/lib/sops-nix/key.txt";
+
   environment.persistence."/nix/persist/system" = {
     enable = true;
     hideMounts = true;

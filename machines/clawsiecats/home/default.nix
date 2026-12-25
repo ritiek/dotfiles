@@ -39,11 +39,11 @@
         group = "users";
       };
     };
-    "/nix/persist/files/home/ritiek/.ssh/sops.id_ed25519" = {
+    "/nix/persist/files/home/ritiek/.ssh/sops.age-keys.txt" = {
       "C+" = {
         mode = "0600";
         user = "ritiek";
-        argument = "/etc/ssh/ssh_host_ed25519_key";
+        argument = config.sops.age.keyFile;
       };
     };
   };

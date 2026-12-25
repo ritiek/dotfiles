@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ config, pkgs, lib, ... }:
 {
   # At boot, importGpgKeys runs before /run/user/$UID exists, so gpg spawns
   # keyboxd/gpg-agent with sockets in ~/.gnupg. That keyboxd holds
@@ -6,7 +6,7 @@
   # Only kill in that case so a `switch` mid-session keeps the real agent.
   home.activation.killBootGpgDaemons = lib.hm.dag.entryAfter [ "importGpgKeys" ] ''
     if [ ! -d "/run/user/$(id -u)" ]; then
-      run ${pkgs.gnupg}/bin/gpgconf --kill keyboxd gpg-agent
+      run ${config.programs.gpg.package}/bin/gpgconf --kill keyboxd gpg-agent
     fi
   '';
 
@@ -27,6 +27,8 @@
   home.packages = [ (pkgs.gcr_3 or pkgs.gcr) ];
   programs.gpg = {
     enable = true;
+    # 2.4 has no post-quantum encryption. Missing from switchboard's older nixpkgs.
+    package = pkgs.gnupg_25_experimental or pkgs.gnupg;
     publicKeys = [
       {
         # Ritiek Malhotra <ritiekmalhotra123@gmail.com>
@@ -36,6 +38,11 @@
         });
         trust = 5;
       }
-    ];
+    ] ++ lib.optional (pkgs ? gnupg_25_experimental) {
+      # sops recipient: X25519 half on the YubiKey, Kyber half in ~/.gnupg. To decrypt on
+      # a new machine, run the "Restore" command from the rbw note "GPG PQ Kyber half (sops)".
+      source = ./sops-pq.asc;
+      trust = 5;
+    };
   };
 }

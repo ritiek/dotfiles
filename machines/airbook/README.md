@@ -22,8 +22,9 @@ The image has no free space, so before mounting it grow partition 2 with `sfdisk
 the `airbook` partition and:
 
 - run `btrfs filesystem resize max <mountpoint>`;
-- put the host key in `/etc/ssh/ssh_host_ed25519_key` (mode 600). It is the sops identity:
-  without it there is no login password, Wi-Fi or Tailscale;
+- put the host key in `/etc/ssh/ssh_host_ed25519_key` (mode 600);
+- put `airbook_age_key` from `machines/secrets.yaml` in `/var/lib/sops-nix/key.txt` (mode 600).
+  It is the sops identity: without it there is no login password, Wi-Fi or Tailscale;
 - put a checkout of this repo in `/etc/nixos`.
 
 ## Boot stub

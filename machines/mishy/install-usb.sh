@@ -62,6 +62,13 @@ ssh-keygen -y -f \
   "$BASEDIR/nix/persist/system/etc/ssh/ssh_host_ed25519_key" \
   > "$BASEDIR/nix/persist/system/etc/ssh/ssh_host_ed25519_key.pub"
 
+echo "Decrypting mishy age key from secrets.yaml..."
+install -d -m700 "$BASEDIR/nix/persist/system/var/lib/sops-nix/"
+nix run nixpkgs#sops -- decrypt "$SCRIPT_DIR/../../machines/secrets.yaml" \
+  --extract '["mishy_age_key"]' \
+  --output "$BASEDIR/nix/persist/system/var/lib/sops-nix/key.txt"
+chmod 600 "$BASEDIR/nix/persist/system/var/lib/sops-nix/key.txt"
+
 echo "Copying NixOS configuration..."
 mkdir -p "$BASEDIR/nix/persist/system/etc/nixos"
 rsync -rl \
