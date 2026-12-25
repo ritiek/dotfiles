@@ -1,6 +1,6 @@
 { pkgs, config, osConfig, lib, ... }:
 let
-  ssh-to-age-pq = pkgs.callPackage ../ssh-to-age-pq { };
+  ssh-to-age-pq = pkgs.callPackage ../../ssh-to-age-pq { };
 in
 {
   programs.zsh = {
