@@ -183,7 +183,11 @@
 
   security = {
     sudo.enable = false;
-    sudo-rs.enable = true;
+    sudo-rs = {
+      enable = true;
+      # modules/yubico-pam.nix sets this to true.
+      wheelNeedsPassword = lib.mkForce false;
+    };
     polkit.enable = true;
   };
 
