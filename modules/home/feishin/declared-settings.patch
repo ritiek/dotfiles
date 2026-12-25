@@ -1,0 +1,107 @@
+--- a/src/preload/index.ts
++++ b/src/preload/index.ts
+@@ -42,6 +42,12 @@
+ if (process.contextIsolated) {
+     try {
+         contextBridge.exposeInMainWorld('api', api);
++        if (process.env.FEISHIN_SETTINGS) {
++            contextBridge.exposeInMainWorld(
++                'DECLARED_SETTINGS',
++                JSON.parse(process.env.FEISHIN_SETTINGS),
++            );
++        }
+         // The web version gets these from settings.js; without them SERVER_LOCK does nothing here.
+         if (localSettings.env.SERVER_LOCK) {
+             for (const key of [
+--- a/src/renderer/global.d.ts
++++ b/src/renderer/global.d.ts
+@@ -1,6 +1,7 @@
+ declare global {
+     interface Window {
+         ANALYTICS_DISABLED?: boolean | string;
++        DECLARED_SETTINGS?: Record<string, object>;
+         FS_AUTO_DJ_ALBUM_STRATEGY?: string;
+         FS_AUTO_DJ_ALLOW_DUPLICATES?: string;
+         FS_AUTO_DJ_ENABLED?: string;
+--- a/src/renderer/store/app.store.ts
++++ b/src/renderer/store/app.store.ts
+@@ -11,6 +11,7 @@
+ 
+ import packageJson from '../../../package.json';
+ 
++import { applyDeclaredSettings } from '/@/renderer/store/utils';
+ import { AlbumListSort, SongListSort, SortOrder } from '/@/shared/types/domain-types';
+ import { Platform } from '/@/shared/types/types';
+ 
+@@ -256,7 +257,7 @@
+         ),
+         {
+             merge: (persistedState, currentState) => {
+-                return merge(currentState, persistedState);
++                return applyDeclaredSettings('store_app', merge(currentState, persistedState));
+             },
+             migrate: (persistedState, version) => {
+                 if (version <= 2) {
+--- a/src/renderer/store/full-screen-player.store.ts
++++ b/src/renderer/store/full-screen-player.store.ts
+@@ -5,6 +5,8 @@
+ import { shallow } from 'zustand/shallow';
+ import { createWithEqualityFn } from 'zustand/traditional';
+ 
++import { applyDeclaredSettings } from '/@/renderer/store/utils';
++
+ export type FullScreenPlayerItemAlignment = 'center' | 'left' | 'right';
+ 
+ export interface FullScreenPlayerSlice extends FullScreenPlayerState {
+@@ -58,7 +60,7 @@
+         ),
+         {
+             merge: (persistedState, currentState) => {
+-                return merge(currentState, persistedState);
++                return applyDeclaredSettings('store_full_screen_player', merge(currentState, persistedState));
+             },
+             migrate: (persistedState, version) => {
+                 if (version <= 2) {
+--- a/src/renderer/store/settings.store.ts
++++ b/src/renderer/store/settings.store.ts
+@@ -24,7 +24,7 @@
+ import { audiomotionanalyzerPresets } from '/@/renderer/features/visualizer/components/audiomotionanalyzer/presets';
+ import { AppRoute } from '/@/renderer/router/routes';
+ import { getEnvSettingsOverrides } from '/@/renderer/store/env-settings-overrides';
+-import { mergeOverridingColumns } from '/@/renderer/store/utils';
++import { applyDeclaredSettings, mergeOverridingColumns } from '/@/renderer/store/utils';
+ import { FontValueSchema } from '/@/renderer/types/fonts';
+ import { randomString } from '/@/renderer/utils';
+ import { sanitizeCss } from '/@/renderer/utils/sanitize';
+@@ -2436,7 +2436,11 @@
+             { name: 'store_settings' },
+         ),
+         {
+-            merge: mergeOverridingColumns,
++            merge: (persistedState, currentState) =>
++                applyDeclaredSettings(
++                    'store_settings',
++                    mergeOverridingColumns(persistedState, currentState),
++                ),
+             migrate(persistedState, version) {
+                 const state = persistedState as SettingsSlice;
+ 
+--- a/src/renderer/store/utils.ts
++++ b/src/renderer/store/utils.ts
+@@ -163,6 +163,16 @@
+     });
+ };
+ 
++// Settings declared outside the app win over the saved ones at every start. An array replaces the
++// saved one; an object changes the array's items it names by id.
++export const applyDeclaredSettings = <T>(store: string, state: T): T => {
++    return mergeWith(state, window.DECLARED_SETTINGS?.[store], (current, declared) => {
++        if (Array.isArray(declared)) return declared;
++        if (!Array.isArray(current)) return undefined;
++        return current.map((item) => ({ ...item, ...declared[item.id] }));
++    });
++};
++
+ export const idbStateStorage: StateStorage = {
+     getItem: async (name: string): Promise<null | string> => {
+         return (await get(name)) || null;
