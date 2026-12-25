@@ -19,14 +19,7 @@ ssh-keygen -t ed25519 -a 100 -N "" -f "$BASEDIR"/boot/ssh_host_ed25519_key
 install -d -m755 "$BASEDIR"/nix/persist/system/etc/
 systemd-machine-id-setup --root="$BASEDIR"/nix/persist/system/
 
-# Post-quantum age key used by sops-nix for decrypting secrets.
-install -d -m700 "$BASEDIR"/nix/persist/system/var/lib/sops-nix/
-nix run nixpkgs#sops -- decrypt ./machines/secrets.yaml \
-  --extract '["clawsiecats_age_key"]' \
-  --output "$BASEDIR"/nix/persist/system/var/lib/sops-nix/key.txt
-chmod 600 "$BASEDIR"/nix/persist/system/var/lib/sops-nix/key.txt
-
-# Host SSH keys.
+# Host SSH keys; sops-nix uses the ML-DSA one for decrypting secrets.
 install -d -m755 "$BASEDIR"/nix/persist/system/etc/ssh/
 nix run nixpkgs#sops -- decrypt ./machines/secrets.yaml \
   --extract '["clawsiecats_ssh_host_ed25519_key"]' \

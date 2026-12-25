@@ -11,10 +11,10 @@
       user = "ritiek";
       group = "users";
     };
-    "/home/ritiek/.ssh/sops.age-keys.txt"."C+" = {
+    "/home/ritiek/.ssh/sops.id_mldsa44_ed25519"."C+" = {
       mode = "0600";
       user = "ritiek";
-      argument = config.sops.age.keyFile;
+      argument = config.sops.age.sshKeyFile;
     };
   };
 

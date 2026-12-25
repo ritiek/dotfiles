@@ -1,4 +1,7 @@
 { pkgs, config, osConfig, lib, ... }:
+let
+  ssh-to-age-pq = pkgs.callPackage ../ssh-to-age-pq { };
+in
 {
   programs.zsh = {
     enable = true;
@@ -289,7 +292,7 @@
           export XAUTHORITY="$(ls "/run/user/$(id -u)/.mutter-Xwaylandauth*" 2>/dev/null | head -1)"
         fi
 
-        export SOPS_AGE_KEY_FILE="${config.home.homeDirectory}/.ssh/sops.age-keys.txt"
+        export SOPS_AGE_KEY_CMD="${lib.getExe ssh-to-age-pq} ${config.home.homeDirectory}/.ssh/sops.id_mldsa44_ed25519"
 
         # Make Tab use fzf fuzzy completion instead of needing **
         export FZF_COMPLETION_TRIGGER="**"
@@ -308,8 +311,8 @@
       # $ ffmpeg-intel-hw-accel -i Big_Buck_Bunny_1080_10s_5MB.mp4 -vf 'format=nv12,hwupload' -c:v h264_vaapi output_h264.mp4
       ffmpeg-intel-hw-accel = "LIBVA_DRIVER_NAME=iHD ffmpeg -hwaccel vaapi -vaapi_device /dev/dri/renderD128";
 
-      # Only for secrets from before the move to post-quantum keys (git history).
-      sops-ssh = "SOPS_AGE_KEY_CMD='ssh-to-age -private-key -i /etc/ssh/ssh_host_ed25519_key' sops";
+      sops-ssh = "SOPS_AGE_KEY_CMD='ssh-to-age-pq /etc/ssh/ssh_host_mldsa44_ed25519_key' sops";
+      sops-ssh-home = "SOPS_AGE_KEY_CMD='ssh-to-age-pq ${config.home.homeDirectory}/.ssh/sops.id_mldsa44_ed25519' sops";
       sops-fido2-hmac = "SOPS_AGE_KEY_CMD='age-plugin-fido2-hmac -m' sops";
 
       # Eval these in your shell manually, e.g: eval $(ssh-auth-sock)

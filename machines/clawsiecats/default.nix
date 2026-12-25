@@ -17,7 +17,7 @@
   ];
 
   # Read from the persistent path itself: / is a tmpfs.
-  sops.age.keyFile = "/nix/persist/system/var/lib/sops-nix/key.txt";
+  sops.age.sshKeyFile = "/nix/persist/system/etc/ssh/ssh_host_mldsa44_ed25519_key";
   sops.secrets = {
     "ritiek.hashedpassword".neededForUsers = true;
     # "rnixbld.id_ed25519" = {

@@ -10,11 +10,11 @@
     user = "ritiek";
     group = "users";
   };
-  systemd.tmpfiles.settings."10-ssh"."/home/ritiek/.ssh/sops.age-keys.txt" = {
+  systemd.tmpfiles.settings."10-ssh"."/home/ritiek/.ssh/sops.id_mldsa44_ed25519" = {
     "C+" = {
       mode = "0600";
       user = "ritiek";
-      argument = config.sops.age.keyFile;
+      argument = config.sops.age.sshKeyFile;
     };
   };
 
