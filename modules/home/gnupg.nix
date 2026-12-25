@@ -20,6 +20,10 @@
     # pinentryPackage = pkgs.pinentry-curses;
     pinentry.package = pkgs.pinentry-gnome3;
   };
+  # GnuPG 2.5.3 renamed --supervised, which home-manager still passes.
+  systemd.user.services.gpg-agent.Service.ExecStart =
+    lib.mkIf (lib.versionAtLeast config.programs.gpg.package.version "2.5.3")
+      (lib.mkForce "${config.programs.gpg.package}/bin/gpg-agent --deprecated-supervised");
   # pinentry-gnome3 needs gcr's D-Bus system prompter outside GNOME, else it
   # falls back to curses and silently cancels when there is no TTY.
   # GCR 3 (it ships the prompter; gcr_4 does not): `gcr_3` in newer nixpkgs,
