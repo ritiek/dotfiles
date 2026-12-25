@@ -1,14 +1,17 @@
 #!/bin/sh
-# Key-only SSH. The image bakes /etc/dropbear/authorized_keys (same key set
-# as the NixOS fleet's users.ritiek), so password auth is disabled outright:
-# the stock image ships root with an EMPTY password (/etc/shadow
-# `root:::0:99999:7:::`) and dropbear's default PasswordAuth=on would accept
-# blank-password root logins -- including from the wan zone, where
-# 98-allow-ssh-wan deliberately exposes port 22 to the upstream network.
+# OpenSSH serves port 22: dropbear has no post-quantum login keys
+# (ssh-mldsa44-ed25519) yet. Dropbear stays installed for its ssh client and
+# failsafe mode, but doesn't run.
+#
+# Key-only SSH: /etc/ssh/sshd_config.d/10-key-only.conf turns passwords off in
+# OpenSSH, and the settings below do the same should dropbear be enabled again.
+# The stock image ships root with an EMPTY password (/etc/shadow
+# `root:::0:99999:7:::`), and 98-allow-ssh-wan deliberately exposes port 22 to
+# the upstream network.
 #
 # The root password itself (which gates LuCI's web login and the serial
 # console, both of which authenticate against /etc/shadow via rpcd/login and
-# are entirely independent of dropbear) is deliberately NOT set here: it is a
+# are entirely independent of SSH) is deliberately NOT set here: it is a
 # secret, and this image ships none.  It arrives at runtime as a `$6$` hash
 # from secrets.yaml via deploy-secrets.sh -> switchwrt-apply-secrets.  Until
 # that runs, root's password stays empty -- which is why disabling password
@@ -17,6 +20,7 @@
 # @dropbear[0] rather than a section name: addresses the first section
 # regardless of whether the shipped config names it (it shows up as
 # `dropbear.main` on the running device).
+uci -q set dropbear.@dropbear[0].enable='0'
 uci -q set dropbear.@dropbear[0].PasswordAuth='off'
 uci -q set dropbear.@dropbear[0].RootPasswordAuth='off'
 uci commit dropbear

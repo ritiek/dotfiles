@@ -5,9 +5,8 @@
 # land on it (they resolve the same gateway MAC), so anything exposed here is
 # exposed to every neighbouring device on that wire.
 #
-# SSH only. Key-only dropbear (see 92-dropbear-harden -- PasswordAuth and
-# RootPasswordAuth are both off, and files/etc/dropbear/authorized_keys is
-# baked in) over an encrypted, host-key-authenticated transport is the one
+# SSH only. Key-only OpenSSH (see 92-dropbear-harden; the keys in
+# files/root/.ssh/authorized_keys are baked in) over an encrypted, host-key-authenticated transport is the one
 # admin protocol safe to expose there. Kept as the emergency path for when
 # the tailnet is unavailable.
 #

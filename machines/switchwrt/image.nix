@@ -235,7 +235,7 @@ let
     profile = "radxa_cubie-a5e";
     # Pinned by the bootstrap build (set to pkgs.lib.fakeHash, build once,
     # and replace with the `got:` hash nix reports).
-    downloadsHash = "sha256-gbeLJQw7UVWhdObhrw57s6ItjsSfQSzSJJ518mt3H3Q=";
+    downloadsHash = "sha256-/I0vqK/TGk7D26ryGFateS9OkdxOuEg+iX4k9pmWR3A=";
 
     # See the "Go on an aarch64 build host" note above.
     extraBuildInputs = [ pkgs.go ];
@@ -451,6 +451,7 @@ let
       # router because radxa_cubie-a5e has no published package feed; listing
       # it here is what makes it part of the image.
       "btop"
+      "openssh-server"
       "mwan3"
       "luci-app-mwan3"
       "nlbwmon"
@@ -540,7 +541,7 @@ pkgs.lib.overrideDerivation imageDrv (old: {
   # ImageBuilder's own working tree, which is an ordinary writable directory.)
   #
   # Root ignores those bits via CAP_DAC_OVERRIDE, so almost everything
-  # survived: uhttpd still wrote its cert, dropbear still generated host keys.
+  # survived: uhttpd still wrote its cert, sshd still generated host keys.
   # Services that drop privileges did not.  AdGuardHome runs as the
   # unprivileged `adguardhome` user and rewrites its own config on every start
   # using write-temp-then-rename, which needs the *directory* writable.  At
@@ -556,7 +557,7 @@ pkgs.lib.overrideDerivation imageDrv (old: {
   # which sets an explicit mode instead of copying one.
   #
   # Only the owner-write bit is touched, so the tree's 0755 scripts stay
-  # executable and nothing becomes group- or world-writable (dropbear refuses
+  # executable and nothing becomes group- or world-writable (sshd refuses
   # to read authorized_keys out of a group-writable directory).
   buildPhase = builtins.replaceStrings
     [

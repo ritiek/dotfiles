@@ -12,7 +12,9 @@ only flake output is `packages.aarch64-linux.switchwrt-sd` (an SD-card image).
 "Deploying" means either reflashing that image or applying the same UCI over
 SSH.
 
-- SSH: key-only dropbear, keys baked from [`files/etc/dropbear/authorized_keys`](./files/etc/dropbear/authorized_keys).
+- SSH: key-only OpenSSH, keys baked from [`files/root/.ssh/authorized_keys`](./files/root/.ssh/authorized_keys).
+  Over SSH, apply config changes with `/etc/init.d/sshd reload`, never `restart`: procd kills
+  your session, and with it the restart, before sshd is started again.
 - Secrets (VPN keys, Wi-Fi PSK, root hash, PPPoE creds) are **not** in the
   image — the `/nix/store` is world-readable. They are pushed at runtime by
   [`deploy-secrets.sh`](./deploy-secrets.sh); see "Secrets" below.
@@ -29,7 +31,14 @@ nix build /etc/nixos#packages.aarch64-linux.switchwrt-sd
 ```
 
 A `--dry-run` from x86_64 works for evaluation; the real build must be native.
-After a reflash, push secrets (below). Everything else — network, firewall,
+After a reflash, push secrets (below) and restore the SSH host key, which is otherwise new:
+
+```bash
+sops decrypt --extract '["switchwrt_ssh_host_mldsa44_ed25519_key"]' machines/secrets.yaml \
+  | ssh root@192.168.3.1 'cat > /etc/ssh/ssh_host_mldsa44_ed25519_key && /etc/init.d/sshd reload'
+```
+
+Everything else — network, firewall,
 Wi-Fi AP, VPNs, mwan3 — is applied by the `files/etc/uci-defaults/*` one-shots
 on first boot.
 
