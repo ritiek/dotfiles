@@ -13,7 +13,7 @@ in
     trusted-users = [
       "nixos"
       "ritiek"
-      "rnixbld"
+      # "rnixbld"
     ];
     # Fallback to building from source when cache server is not accessible.
     fallback = true;

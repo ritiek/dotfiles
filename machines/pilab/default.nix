@@ -101,11 +101,11 @@
     "syncplay.password" = {
       restartUnits = [ "syncplay.service" ];
     };
-    "rnixbld.id_ed25519" = {
-      mode = "600";
-      owner = "root";
-      group = "nixbld";
-    };
+    # "rnixbld.id_ed25519" = {
+    #   mode = "600";
+    #   owner = "root";
+    #   group = "nixbld";
+    # };
     "yubiluks.env" = {};
   };
 
@@ -301,14 +301,14 @@
       ];
     };
 
-    users.rnixbld = {
-      isSystemUser = true;
-      group = "users";
-      shell = pkgs.bash;
-      openssh.authorizedKeys.keys = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHPlUpYpBOffFgrMAViDxiTCrVCRP6wQIFWd7/KiNkV2"
-      ];
-    };
+    # users.rnixbld = {
+    #   isSystemUser = true;
+    #   group = "users";
+    #   shell = pkgs.bash;
+    #   openssh.authorizedKeys.keys = [
+    #     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHPlUpYpBOffFgrMAViDxiTCrVCRP6wQIFWd7/KiNkV2"
+    #   ];
+    # };
   };
 
   environment = {

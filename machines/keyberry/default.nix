@@ -25,11 +25,11 @@
     "ritiek.hashedpassword".neededForUsers = true;
     "syncthing.gui_password" = {};
     # "cameras.porch.rtsp" = {};
-    "rnixbld.id_ed25519" = {
-      mode = "600";
-      owner = "root";
-      group = "nixbld";
-    };
+    # "rnixbld.id_ed25519" = {
+    #   mode = "600";
+    #   owner = "root";
+    #   group = "nixbld";
+    # };
   };
 
   networking.hostName = lib.mkForce "keyberry";
@@ -37,61 +37,61 @@
 
   nixpkgs.config.allowUnfree = false;
 
-  nix = {
-    distributedBuilds = true;
-    buildMachines = [
-      {
-        hostName = "pilab.lion-zebra.ts.net";
-        systems = [ pkgs.stdenv.hostPlatform.system ];
-        protocol = "ssh-ng";
-        sshUser = "rnixbld";
-        sshKey = config.sops.secrets."rnixbld.id_ed25519".path;
-        # Run on remote machine (make sure /etc/ssh/ssh_host_ed25519_key octal perms are set 600):
-        # $ sudo ssh-keygen -f /etc/ssh/ssh_host_ed25519_key -y | awk '{print $1 " " $2}' | base64 -w0
-        publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSVBCT1IvaGthQzM4YlhZcGZ5RURXaUJMSUF6TnJ2WldUS2ZDb3lDOHNVMFEK";
-        maxJobs = 4;
-        speedFactor = 3;
-        supportedFeatures = [
-          "nixos-test"
-          "benchmark"
-          "big-parallel"
-          "kvm"
-        ];
-      }
-      {
-        hostName = "radrubble.lion-zebra.ts.net";
-        systems = [ pkgs.stdenv.hostPlatform.system ];
-        protocol = "ssh-ng";
-        sshUser = "rnixbld";
-        sshKey = config.sops.secrets."rnixbld.id_ed25519".path;
-        publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUJSRjdFcXYxUHJTQlBmQnFaenBLalBxUGZiSjhNc25qKzNFSFA4V2NweFYK";
-        maxJobs = 4;
-        speedFactor = 1;
-        supportedFeatures = [
-          "nixos-test"
-          "benchmark"
-          "big-parallel"
-          "kvm"
-        ];
-      }
-      {
-        hostName = "zerostash.lion-zebra.ts.net";
-        systems = [ pkgs.stdenv.hostPlatform.system ];
-        protocol = "ssh-ng";
-        sshUser = "rnixbld";
-        sshKey = config.sops.secrets."rnixbld.id_ed25519".path;
-        publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSU0rdjFsZVJwVGR5SGxNSlFsWStLZ1NnUHVSZlUwRzNWdG1hQ0pOeGpBbWwK";
-        maxJobs = 4;
-        speedFactor = 1;
-        supportedFeatures = [
-          "nixos-test"
-          "benchmark"
-          "big-parallel"
-          "kvm"
-        ];
-      }
-    ];
-  };
+  # nix = {
+  #   distributedBuilds = true;
+  #   buildMachines = [
+  #     {
+  #       hostName = "pilab.lion-zebra.ts.net";
+  #       systems = [ pkgs.stdenv.hostPlatform.system ];
+  #       protocol = "ssh-ng";
+  #       sshUser = "rnixbld";
+  #       sshKey = config.sops.secrets."rnixbld.id_ed25519".path;
+  #       # Run on remote machine (make sure /etc/ssh/ssh_host_ed25519_key octal perms are set 600):
+  #       # $ sudo ssh-keygen -f /etc/ssh/ssh_host_ed25519_key -y | awk '{print $1 " " $2}' | base64 -w0
+  #       publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSVBCT1IvaGthQzM4YlhZcGZ5RURXaUJMSUF6TnJ2WldUS2ZDb3lDOHNVMFEK";
+  #       maxJobs = 4;
+  #       speedFactor = 3;
+  #       supportedFeatures = [
+  #         "nixos-test"
+  #         "benchmark"
+  #         "big-parallel"
+  #         "kvm"
+  #       ];
+  #     }
+  #     {
+  #       hostName = "radrubble.lion-zebra.ts.net";
+  #       systems = [ pkgs.stdenv.hostPlatform.system ];
+  #       protocol = "ssh-ng";
+  #       sshUser = "rnixbld";
+  #       sshKey = config.sops.secrets."rnixbld.id_ed25519".path;
+  #       publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUJSRjdFcXYxUHJTQlBmQnFaenBLalBxUGZiSjhNc25qKzNFSFA4V2NweFYK";
+  #       maxJobs = 4;
+  #       speedFactor = 1;
+  #       supportedFeatures = [
+  #         "nixos-test"
+  #         "benchmark"
+  #         "big-parallel"
+  #         "kvm"
+  #       ];
+  #     }
+  #     {
+  #       hostName = "zerostash.lion-zebra.ts.net";
+  #       systems = [ pkgs.stdenv.hostPlatform.system ];
+  #       protocol = "ssh-ng";
+  #       sshUser = "rnixbld";
+  #       sshKey = config.sops.secrets."rnixbld.id_ed25519".path;
+  #       publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSU0rdjFsZVJwVGR5SGxNSlFsWStLZ1NnUHVSZlUwRzNWdG1hQ0pOeGpBbWwK";
+  #       maxJobs = 4;
+  #       speedFactor = 1;
+  #       supportedFeatures = [
+  #         "nixos-test"
+  #         "benchmark"
+  #         "big-parallel"
+  #         "kvm"
+  #       ];
+  #     }
+  #   ];
+  # };
 
   users = {
     defaultUserShell = pkgs.zsh;
@@ -132,14 +132,14 @@
       ];
     };
 
-    users.rnixbld = {
-      isSystemUser = true;
-      group = "users";
-      shell = pkgs.bash;
-      openssh.authorizedKeys.keys = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHPlUpYpBOffFgrMAViDxiTCrVCRP6wQIFWd7/KiNkV2"
-      ];
-    };
+    # users.rnixbld = {
+    #   isSystemUser = true;
+    #   group = "users";
+    #   shell = pkgs.bash;
+    #   openssh.authorizedKeys.keys = [
+    #     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHPlUpYpBOffFgrMAViDxiTCrVCRP6wQIFWd7/KiNkV2"
+    #   ];
+    # };
   };
 
   environment.systemPackages = with pkgs; [
