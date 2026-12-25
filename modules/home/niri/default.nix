@@ -92,6 +92,12 @@ let
   nvidia = osConfig.hardware.nvidia.enabled or false;
   noctalia-config = (pkgs.formats.toml { }).generate "noctalia-config.toml" {
     shell.polkit_agent = true;
+    # Colours generated from the wallpaper: purple with the sunrise one.
+    theme = {
+      mode = "dark";
+      source = "wallpaper";
+      wallpaper_scheme = "m3-content";
+    };
     # Keep the shell off the ScreenPad (HDMI-A-2); toasts/OSD only take an allowlist.
     notification = { layer = "overlay"; monitors = [ "eDP-1" "HDMI-A-1" ]; };
     osd.monitors = [ "eDP-1" "HDMI-A-1" ];
