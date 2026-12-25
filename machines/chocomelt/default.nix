@@ -103,13 +103,10 @@
         "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAUVNBe5AkMEPT9fell8hjKrRh6CNaZBDNeBozB8TJseAAAAFHNzaDpyaXRpZWtAeXViaXNjdWl0"
         "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEDg65I7F0cj4CFSbIlJ004zwq4IsxtAgyPlzFGXOUOUAAAAEnNzaDpyaXRpZWtAeXViaXNlYQ=="
 
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC8R2qe15XyGUVQSHlPsDg6lE9ekfoB+qRA6jjw9pXD5"
         (builtins.readFile ./../../modules/paintball.id_mldsa44_ed25519.pub)
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG8pxSJhzTQav5ZHhaqDMy3zMcOBRyXdvNAE2gXM8y6h"
 
         # Home Assistant's Homelab tile on radrubble: only reports the mount.
         # /proc/mounts, since mountpoint(1) hangs on the NFS mount while pilab is away.
-        ''restrict,command="/run/current-system/sw/bin/grep -q ' /media/EVERYTHING_ELSE ' /proc/mounts && echo true || echo false" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGjFMSYJiGbMZ2mCmRsMfRuno7ima7EXLSUDZmuhmZt/ hass@radrubble''
         ''restrict,command="/run/current-system/sw/bin/grep -q ' /media/EVERYTHING_ELSE ' /proc/mounts && echo true || echo false" ${builtins.readFile ./../radrubble/homelab_trigger.id_mldsa44_ed25519.pub}''
       ];
       packages = [

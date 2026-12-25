@@ -57,14 +57,8 @@
         "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAUVNBe5AkMEPT9fell8hjKrRh6CNaZBDNeBozB8TJseAAAAFHNzaDpyaXRpZWtAeXViaXNjdWl0 ssh:ritiek@yubiscuit"
         "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEDg65I7F0cj4CFSbIlJ004zwq4IsxtAgyPlzFGXOUOUAAAAEnNzaDpyaXRpZWtAeXViaXNlYQ== ssh:ritiek@yubisea"
 
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC8R2qe15XyGUVQSHlPsDg6lE9ekfoB+qRA6jjw9pXD5 ritiek@paintball-machine"
         (builtins.readFile ./../../modules/paintball.id_mldsa44_ed25519.pub)
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG8pxSJhzTQav5ZHhaqDMy3zMcOBRyXdvNAE2gXM8y6h cardno:30_084_843"
-        # radrubble's key (also ~/.ssh/sops.id_ed25519 there): lets hermes'
-        # playwright-alcove MCP launch chromium-agent over ssh.
-        # "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBRF7Eqv1PrSBPfBqZzpKjPqPfbJ8Msnj+3EHP8WcpxV radrubble"
         # Bifrost's playwright-alcove MCP on pilab (machines/pilab/compose/bifrost/mcp.nix).
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPzJPru+nuqLjOQzE4VUuryr37Qwf30/PTlPQi279A0i bifrost@pilab"
         (builtins.readFile ./../pilab/compose/bifrost/alcove.id_mldsa44_ed25519.pub)
       ];
       packages = [
