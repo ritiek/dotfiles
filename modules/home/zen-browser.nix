@@ -338,6 +338,8 @@
         "font.minimum-size.x-western" = 14;
 
         "zen.view.experimental-no-window-controls" = true;
+        # Open the URL bar in place on Ctrl+L, not floating in the middle of the window.
+        "zen.urlbar.behavior" = "normal";
       };
 
       search = {
