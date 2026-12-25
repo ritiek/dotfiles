@@ -22,6 +22,8 @@
         ServerAliveCountMax = 3;
         HashKnownHosts = false;
         UserKnownHostsFile = "~/.ssh/known_hosts";
+        # Off by default once UserKnownHostsFile is set. Picks up each host's post-quantum key.
+        UpdateHostKeys = "yes";
         ControlMaster = "no";
         ControlPath = "~/.ssh/master-%r@%n:%p";
         ControlPersist = "no";

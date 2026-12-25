@@ -110,6 +110,7 @@
         # Home Assistant's Homelab tile on radrubble: only reports the mount.
         # /proc/mounts, since mountpoint(1) hangs on the NFS mount while pilab is away.
         ''restrict,command="/run/current-system/sw/bin/grep -q ' /media/EVERYTHING_ELSE ' /proc/mounts && echo true || echo false" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGjFMSYJiGbMZ2mCmRsMfRuno7ima7EXLSUDZmuhmZt/ hass@radrubble''
+        ''restrict,command="/run/current-system/sw/bin/grep -q ' /media/EVERYTHING_ELSE ' /proc/mounts && echo true || echo false" ${builtins.readFile ./../radrubble/homelab_trigger.id_mldsa44_ed25519.pub}''
       ];
       packages = [
         inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.default

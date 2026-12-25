@@ -45,10 +45,10 @@ in
   };
   sops.secrets."homelab_trigger.ssh_key" = { owner = "hass"; };
 
-  services.openssh.knownHosts."pilab.lion-zebra.ts.net".publicKey =
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPBOR/hkaC38bXYpfyEDWiBLIAzNrvZWTKfCoyC8sU0Q";
-  services.openssh.knownHosts."chocomelt.lion-zebra.ts.net".publicKey =
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKTI0loab2G3JTfgh4J8I2hc7JTb5+G+/xbu1Ng7TaFQ";
+  services.openssh.knownHosts."pilab.lion-zebra.ts.net".publicKeyFile =
+    ./../../../pilab/ssh_host_mldsa44_ed25519_key.pub;
+  services.openssh.knownHosts."chocomelt.lion-zebra.ts.net".publicKeyFile =
+    ./../../../chocomelt/ssh_host_mldsa44_ed25519_key.pub;
 
   # Sensor publishers (keyberry dht22, pilab bme680) connect over tailscale.
   services.mosquitto = {

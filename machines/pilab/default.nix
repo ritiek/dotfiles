@@ -351,7 +351,7 @@
       };
       knownHosts = {
         "github.com".publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
-        "chocomelt.lion-zebra.ts.net".publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKTI0loab2G3JTfgh4J8I2hc7JTb5+G+/xbu1Ng7TaFQ";
+        "chocomelt.lion-zebra.ts.net".publicKeyFile = ./../chocomelt/ssh_host_mldsa44_ed25519_key.pub;
       };
     };
 

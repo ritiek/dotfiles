@@ -29,6 +29,7 @@ in
     shell = pkgs.bash;
     openssh.authorizedKeys.keys = [
       ''restrict,command="${sshCommand}" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGjFMSYJiGbMZ2mCmRsMfRuno7ima7EXLSUDZmuhmZt/ hass@radrubble''
+      ''restrict,command="${sshCommand}" ${builtins.readFile ./../../radrubble/homelab_trigger.id_mldsa44_ed25519.pub}''
     ];
   };
   users.groups.homelab-trigger = { };
