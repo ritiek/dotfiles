@@ -210,11 +210,12 @@ in
         you run it from, so pick that machine deliberately:
         - x86_64 (mishy, clawsiecats): build and deploy on mishy.
         - aarch64 (alcove, pilab, switchwrt, switchboard, chocomelt, radrubble, keyberry,
-          zerokvm): build AND run `deploy` on alcove, NEVER on mishy. mishy has qemu aarch64
-          emulation, so such builds silently "work" but crawl; check the target's
-          architecture before every build or deploy. alcove is fine for small builds;
-          for large ones (kernels, browsers) prefer GitHub Actions, see below.
-          - airbook (aarch64 too): build on airbook itself, natively, with `nixos-rebuild`.
+          zerokvm, airbook): build AND run `deploy` on alcove (except airbook, see below),
+          NEVER on mishy. mishy has qemu aarch64 emulation, so such builds silently "work"
+          but crawl; check the target's architecture before every build or deploy. alcove is
+          fine for small builds; for large ones (kernels, browsers) prefer GitHub Actions,
+          see below.
+          - airbook: build on airbook itself, natively, with `nixos-rebuild`.
           - alcove itself: `deploy -s --remote-build </path/to/>#alcove` (from mishy is fine:
             --remote-build builds on alcove).
           - Other aarch64 targets: never run `deploy` for them on mishy, not even after
