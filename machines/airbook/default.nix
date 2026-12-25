@@ -25,7 +25,7 @@
   sops.secrets.ritiek_password_hash.neededForUsers = true;
 
   networking.hostName = "airbook";
-  # mishy has no firewall. This one goes on other people's Wi-Fi, so open the tailnet only.
+  # This one goes on other people's Wi-Fi, so open the tailnet only.
   networking.firewall.trustedInterfaces = [ "tailscale0" ];
   # wpa_supplicant can't do WPA3 on Apple's Broadcom chips.
   networking.networkmanager = {

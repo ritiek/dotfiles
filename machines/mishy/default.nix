@@ -153,8 +153,10 @@
     # Open ports in the firewall.
     # firewall.allowedTCPPorts = [ ... ];
     # firewall.allowedUDPPorts = [ ... ];
-    # Or disable the firewall altogether.
-    firewall.enable = false;
+    firewall = {
+      enable = true;
+      trustedInterfaces = [ "tailscale0" ];
+    };
 
     # Configure network proxy if necessary
     # proxy.default = "http://user:password@proxy:port/";
@@ -207,25 +209,26 @@
         inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.default
       ];
     };
-    groups.jellyfin = {};
+    # pilab's Jellyfin transcoded here through this user (RFFMPEG_HOST). It transcodes on pilab without it.
+    # groups.jellyfin = {};
 
-    users.jellyfin = {
-      isSystemUser = true;
-      group = "jellyfin";
-      uid = 4311;
-      shell = pkgs.bash;
-      openssh.authorizedKeys.keys = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFjN848EiSTbrOTSy6DK8OViIKgR+c0xSSe99NAf7ic/"
-      ];
-      packages = with pkgs; [
-        # Not using jellyfin-ffmpeg due to it not supporting overrides.
-        # jellyfin-ffmpeg
-        (ffmpeg-full.override {
-          # Enable libfdk_aac (and potentially other codecs) needed by Jellyfin.
-          withUnfree = true;
-        })
-      ];
-    };
+    # users.jellyfin = {
+    #   isSystemUser = true;
+    #   group = "jellyfin";
+    #   uid = 4311;
+    #   shell = pkgs.bash;
+    #   openssh.authorizedKeys.keys = [
+    #     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFjN848EiSTbrOTSy6DK8OViIKgR+c0xSSe99NAf7ic/"
+    #   ];
+    #   packages = with pkgs; [
+    #     # Not using jellyfin-ffmpeg due to it not supporting overrides.
+    #     # jellyfin-ffmpeg
+    #     (ffmpeg-full.override {
+    #       # Enable libfdk_aac (and potentially other codecs) needed by Jellyfin.
+    #       withUnfree = true;
+    #     })
+    #   ];
+    # };
 
     # users.rnixbld = {
     #   isSystemUser = true;
