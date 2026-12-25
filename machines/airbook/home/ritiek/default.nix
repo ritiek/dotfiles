@@ -64,7 +64,7 @@
     stateVersion = "26.11";
     username = "ritiek";
     homeDirectory = "/home/ritiek";
-    # mishy's list, minus what doesn't exist for aarch64-linux: spotify, slack,
+    # mishy's list, minus what doesn't exist for aarch64-linux: spotify,
     # android-studio (and lutris and steam from its other modules).
     packages = with pkgs; [
       psmisc
@@ -149,6 +149,14 @@
 
       element-desktop
       simplex-chat-desktop
+      (import ../../../../modules/slack.nix { inherit pkgs; })
+      # Without its .md file association.
+      (inputs.notion-desktop.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
+        postInstall = ''
+          substituteInPlace $out/share/applications/*.desktop \
+            --replace-fail "text/markdown;text/x-r-markdown;" ""
+        '';
+      })
       sqlcipher
       sqldiff
 

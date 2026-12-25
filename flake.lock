@@ -1557,6 +1557,26 @@
         "type": "github"
       }
     },
+    "notion-desktop": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798032480,
+        "narHash": "sha256-+FATQTug0pGs+eLvXvGAMz32fkzv2Ox7krAzNWLlHyc=",
+        "owner": "AndrewFarber",
+        "repo": "notion-desktop-nix",
+        "rev": "73b3bf5dac26070656dd0a5b630046a63ef849d7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "AndrewFarber",
+        "repo": "notion-desktop-nix",
+        "type": "github"
+      }
+    },
     "nur": {
       "inputs": {
         "flake-parts": [
@@ -1770,6 +1790,7 @@
         "nixpkgs": "nixpkgs_7",
         "nixpkgs-switchboard": "nixpkgs-switchboard",
         "nixpkgs-wayland": "nixpkgs-wayland",
+        "notion-desktop": "notion-desktop",
         "nur": "nur",
         "opencode-prefix-editor": "opencode-prefix-editor",
         "pi400kb-nix": "pi400kb-nix",

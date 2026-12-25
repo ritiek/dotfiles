@@ -159,6 +159,12 @@
       inputs.hyprland.follows = "hyprland";
     };
 
+    # Notion's official Linux app, which they only publish as a Flatpak.
+    notion-desktop = {
+      url = "github:AndrewFarber/notion-desktop-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";
