@@ -44,7 +44,7 @@ in
 
   # Containers
   virtualisation.oci-containers.containers."meridian-proxy" = {
-    image = "ghcr.io/rynfar/meridian:1.98.0";
+    image = "ghcr.io/rynfar/meridian:1.101.0";
     environment = {
       MERIDIAN_PLUGINS = "@rynfar/meridian-plugin-opencode-scrub";
       # Unpinned requests drain profiles in the order set at /settings, failing
