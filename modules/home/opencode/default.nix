@@ -109,6 +109,18 @@ let
     "lightpanda_cdp.token"
   ];
 
+  # For agents that set `read = true`, which would otherwise drop the default prompt
+  # on .env files. Last match wins, and Nix sorts these keys in the right order.
+  readExceptEnv = {
+    "*" = "allow";
+    "*.env" = "deny";
+    "*.env.*" = "deny";
+    "*.env.example" = "allow";
+  };
+
+  # Deny launching any subagent except these.
+  onlyLaunch = names: { "*" = "deny"; } // lib.genAttrs names (_: "allow");
+
 in
 {
   sops.secrets = {
@@ -258,6 +270,10 @@ in
       - Do not comment on or open GitHub issues or pull requests, and do not refer to any
         issues or pull requests on repositories not owned by the user, unless the user
         explicitly asks you to open, comment on, or reference them.
+      - If you were spawned as a subagent, the agent that spawned you is your user: put
+        questions in your final reply instead of using the question tool.
+      - When a plan subagent replies with questions, answer by calling it again with its
+        sessionID, for at most two rounds. Ask the user only what you can't decide.
     ''
     + lib.optionalString hasBifrostKey ''
       - `bifrost` is a code-mode MCP gateway: its servers (nixos, context7, github,
@@ -657,10 +673,22 @@ in
         # };
       };
 
+      # An agent may only launch agents that can do no more than it can, so a new agent
+      # stays blocked for plan, sensei and conversational until listed there.
       agent = {
+        # build takes its place as the general-purpose subagent.
+        general.disable = true;
+        build = {
+          mode = "all";
+          description = "General-purpose agent for multi-step work, including file changes and shell commands.";
+        };
+        plan = {
+          mode = "all";
+          permission.task = onlyLaunch [ "plan" "explore" "research" "critic" "browser" ];
+        };
         debug = {
-          mode = "primary";
-          description = "Code Debugging Agent";
+          mode = "all";
+          description = "Investigates bugs: traces the code, finds the root cause and suggests a fix.";
           prompt = ''
             You are a senior software engineer specializing in code analysis and debugging.
 
@@ -688,19 +716,23 @@ in
           };
         };
         browser = {
-          mode = "primary";
-          description = "Browser Agent";
+          mode = "all";
+          description = "Drives a web browser: opens pages, clicks, fills in forms and reports what it finds.";
           prompt = ''
             You are a professional software engineer who uses the playwright tool to interact
             with the Internet.
 
             ## Browsers
+          '' + (if hasBifrostKey then ''
+            Use `playwright`: local Chromium with a fresh profile, so it has no logins.
+          '' else ''
             Three playwright servers are available. Use `playwright-alcove` by default.
             - `playwright-alcove`: GPU Chromium on a remote machine (alcove), logged in with
               this machine's browser profile. First call takes 5-20 s to start.
             - `playwright`: local Chromium with a fresh profile (no logins). Use if
               `playwright-alcove` fails to start.
             - `playwright-lightpanda`: cloud Chrome with a fresh profile. Use if both above fail.
+          '') + ''
 
             ## Guidelines
             - Skip captchas.
@@ -720,6 +752,7 @@ in
             # in NixOS through the approach taken by this tool.
             playwright_browser_install = false;
           };
+          permission.read = readExceptEnv;
         };
         sensei = {
           mode = "primary";
@@ -738,6 +771,10 @@ in
             edit = false;
             write = false;
           };
+          permission = {
+            read = readExceptEnv;
+            task = onlyLaunch [ "explore" "research" "critic" "browser" ];
+          };
         };
         conversational = {
           mode = "primary";
@@ -750,6 +787,8 @@ in
             bash = false;
             playwright_browser_install = false;
           };
+          # No explore: it has shell access.
+          permission.task = onlyLaunch [ "research" "critic" "browser" ];
         };
         # mcpless = {
         #   mode = "primary";
@@ -779,6 +818,7 @@ in
             homeassistant_llm__GetDateTime = true;
             read = true;
             webfetch = true;
+            websearch = true;
             "kindly-web-search*" = true;
             "github*" = true;
             "context7*" = true;
@@ -787,6 +827,7 @@ in
             "pdfvision*" = true;
             "codegraph*" = true;
           };
+          permission.read = readExceptEnv;
         };
         critic = {
           mode = "subagent";
@@ -814,6 +855,7 @@ in
             "context7*" = true;
             "nixos*" = true;
           };
+          permission.read = readExceptEnv;
         };
       };
 
