@@ -1090,6 +1090,9 @@
         path = inputs.deploy-rs.lib.aarch64-linux.activate.nixos self.nixosConfigurations.chocomelt;
       };
       sshUser = "ritiek";
+      # Activation re-runs tmpfiles, whose ownership fixes walk Jellyfin's
+      # artwork over NFS (10-20 minutes, see services/nixarr.nix).
+      activationTimeout = 1800;
     };
 
     deploy.nodes.switchboard = {
