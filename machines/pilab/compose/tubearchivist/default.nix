@@ -91,8 +91,6 @@ lib.mkMerge [
       RestartMaxDelaySec = lib.mkOverride 500 "1m";
       RestartSec = lib.mkOverride 500 "100ms";
       RestartSteps = lib.mkOverride 500 9;
-      # The JVM exits 143 on the SIGTERM of an idle stop.
-      SuccessExitStatus = "143";
     };
     after = [
       "docker-network-tubearchivist_default.service"
@@ -160,8 +158,6 @@ lib.mkMerge [
       RestartMaxDelaySec = lib.mkOverride 500 "1m";
       RestartSec = lib.mkOverride 500 "100ms";
       RestartSteps = lib.mkOverride 500 9;
-      # Node exits 143 on the SIGTERM of an idle stop.
-      SuccessExitStatus = "143";
     };
     after = [ "docker-network-tubearchivist_default.service" ];
     requires = [ "docker-network-tubearchivist_default.service" ];
@@ -212,8 +208,6 @@ lib.mkMerge [
       RestartMaxDelaySec = lib.mkOverride 500 "1m";
       RestartSec = lib.mkOverride 500 "100ms";
       RestartSteps = lib.mkOverride 500 9;
-      # tini exits 143 on the SIGTERM of an idle stop.
-      SuccessExitStatus = "143";
     };
     after = [
       "docker-network-tubearchivist_default.service"

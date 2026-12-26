@@ -80,8 +80,6 @@ lib.mkMerge [
       RestartMaxDelaySec = lib.mkOverride 90 "1m";
       RestartSec = lib.mkOverride 90 "100ms";
       RestartSteps = lib.mkOverride 90 9;
-      # Node exits 143 on the SIGTERM of an idle stop.
-      SuccessExitStatus = "143";
     };
     after = [
       "docker-network-n8n_default.service"
@@ -122,8 +120,6 @@ lib.mkMerge [
       RestartMaxDelaySec = lib.mkOverride 90 "1m";
       RestartSec = lib.mkOverride 90 "100ms";
       RestartSteps = lib.mkOverride 90 9;
-      # Node exits 143 on the SIGTERM of an idle stop.
-      SuccessExitStatus = "143";
     };
     after = [
       "docker-network-n8n_default.service"

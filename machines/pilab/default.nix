@@ -24,6 +24,7 @@
     ./../../modules/3proxy.nix
     # Generated using:
     # $ compose2nix --env_files=stack.env --include_env_files=true --check_systemd_mounts=true --auto_start=false --remove_volumes=true --runtime=docker
+    ./compose/lib/stop-is-success.nix
     ./compose/pihole
     ./compose/homepage.nix
     # ./compose/dashy.nix

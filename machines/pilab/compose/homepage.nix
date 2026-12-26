@@ -58,8 +58,6 @@ in lib.mkMerge [
       RestartMaxDelaySec = lib.mkOverride 90 "1m";
       RestartSec = lib.mkOverride 90 "100ms";
       RestartSteps = lib.mkOverride 90 9;
-      # homepage v2 exits 143 on SIGTERM (lazy-loading autostop)
-      SuccessExitStatus = [ 143 ];
     };
     after = [
       "docker-network-homepage_default.service"
