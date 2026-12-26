@@ -40,7 +40,7 @@ in
 
   # Containers
   virtualisation.oci-containers.containers."forgejo" = {
-    image = "codeberg.org/forgejo/forgejo:17";
+    image = "codeberg.org/forgejo/forgejo:17.0.5";
     environmentFiles = [
       config.sops.secrets."compose/forgejo.env".path
     ];
