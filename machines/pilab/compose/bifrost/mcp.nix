@@ -34,12 +34,17 @@ let
       ${../../../../modules/home/cloud-cdp-proxy.py} "$@"
   '';
 
+  # The container doesn't see the host's ssh config, so alcove's host key is set here too.
+  alcove-known-hosts = pkgs.writeText "alcove-known-hosts"
+    "alcove.lion-zebra.ts.net ${builtins.readFile ../../../alcove/ssh_host_mldsa44_ed25519_key.pub}";
+
   # Playwright's --executable-path: CDP on fds 3/4, carried over ssh to
   # chromium-agent on alcove (machines/alcove/browser.nix), the same contract as
   # modules/home/opencode/playwright.nix. Seeded with mishy's profile; refresh it
   # with `sync-chromium-to-alcove mishy` on mishy.
   chromium-alcove = pkgs.writeShellScript "chromium-alcove-bifrost" ''
-    exec ${pkgs.openssh}/bin/ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+    exec ${pkgs.openssh}/bin/ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \
+      -o HostKeyAlgorithms=ssh-mldsa44-ed25519 -o UserKnownHostsFile=${alcove-known-hosts} \
       -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
       -i ${home}/.ssh/alcove -o IdentitiesOnly=yes \
       ritiek@alcove.lion-zebra.ts.net \

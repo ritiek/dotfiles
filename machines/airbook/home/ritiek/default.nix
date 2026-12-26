@@ -1,4 +1,4 @@
-{ lib, pkgs, inputs, config, ... }:
+{ pkgs, inputs, config, ... }:
 {
   # Shared with the opencode photocraft MCP bridge (see modules/home/opencode).
   sops.secrets."photocraft.token" = {};
@@ -35,18 +35,6 @@
     ./../../../../modules/home/direnv.nix
     ./../../../../modules/home/rbw.nix
   ];
-
-  # Require the post-quantum host key: only preferring it would let a forged Ed25519 one through.
-  # Add the offline machines once they have theirs.
-  programs.ssh.settings.${lib.concatStringsSep " " ((map (host: "${host}.lion-zebra.ts.net") [
-    "alcove"
-    "chocomelt"
-    "clawsiecats"
-    "keyberry"
-    "mishy"
-    "pilab"
-    "radrubble"
-  ]) ++ [ "192.168.3.1" ])}.HostKeyAlgorithms = "ssh-mldsa44-ed25519";
 
   nixpkgs.config.allowUnfree = true;
 
