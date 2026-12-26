@@ -581,6 +581,9 @@ let
 
     jitsi-videobridge.openFirewall = true;
 
+    # The default logs every stanza at debug level.
+    prosody.log = ''{ info = "*syslog" }'';
+
     # syncplay = {
     #   enable = true;
     #   passwordFile = config.sops.secrets."syncplay.password".path;
