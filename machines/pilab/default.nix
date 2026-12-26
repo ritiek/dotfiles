@@ -493,14 +493,14 @@
   # ExecStartPre lands after dev-zram0.device and before zram-generator
   # initialises the device.
   #
-  # zstd level 6 vs the built-in default: +9..15% compression ratio on a mixed
-  # corpus at ~1.25x compress CPU; decompress speed is unaffected by level.
-  # Level 9 buys ~1% more ratio over 6 for ~3x the compress CPU (measured on
-  # this box: 4MB mixed sample, 141ms -> 176ms -> 513ms).
-  # (Not multi-comp recompression with deflate: deflate compresses *worse*
-  # than zstd level 3 here -- 4.02x vs 4.49x -- and ~3x slower.)
+  # zram compresses each 16K page on its own, so levels must be compared on
+  # single pages. On 800 real swapped pages from this box (ratio, compress
+  # speed; decompress is the same for every zstd level):
+  #   lz4 2.70x 497MB/s | zstd1 3.76x 216MB/s | zstd3 3.82x 162MB/s | zstd6 3.96x 55MB/s
+  # Level 6 spent 45% of all CPU compressing; level 1 needs ~5% more RAM for a
+  # quarter of that. Dictionaries and higher levels gained 4% at most.
   systemd.services."systemd-zram-setup@".serviceConfig.ExecStartPre =
-    "${pkgs.runtimeShell} -c 'echo algo=zstd level=6 > /sys/block/zram0/algorithm_params'";
+    "${pkgs.runtimeShell} -c 'echo algo=zstd level=1 > /sys/block/zram0/algorithm_params'";
 
   # zram refaults are a zstd decompress from RAM; file-cache refaults are an
   # NVMe read behind LUKS. Reclaim was still evicting file pages over anon
@@ -512,6 +512,22 @@
   boot.kernel.sysctl = {
     "vm.swappiness" = 180;
     "vm.page-cluster" = 0;
+    # khugepaged raises min_free_kbytes to 400MB here (16K pages x 8 fake NUMA
+    # nodes), leaving 500-600MB of RAM unused. The scale factor keeps enough
+    # headroom for kswapd to stay ahead of direct reclaim.
+    "vm.min_free_kbytes" = 65536;
+    "vm.watermark_scale_factor" = 100;
+    "vm.watermark_boost_factor" = 0;
+  };
+
+  # btrfs defaults to 4MB of readahead, which fills RAM with file pages nobody
+  # asked for. The LUKS drives mount later: homelab-mount re-applies this.
+  systemd.tmpfiles.settings."10-btrfs-readahead"."/sys/fs/btrfs/*/bdi/read_ahead_kb".w.argument = "128";
+
+  # In RAM only: journald's mmap'd files wrote ~70GB a day to the NVMe.
+  services.journald.settings.Journal = {
+    Storage = "volatile";
+    RuntimeMaxUse = "64M";
   };
 
   networking.localCommands = ''

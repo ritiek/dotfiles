@@ -65,6 +65,8 @@ in
   systemd.user.services.spotdl-sync = {
     Unit = {
       Description = "Sync Spotify playlists locally.";
+      # A run takes about a day; don't let a deploy kill it halfway.
+      X-RestartIfChanged = false;
       RequiresMountsFor = [
         "/media/HOMELAB_MEDIA/services/spotdl"
       ];

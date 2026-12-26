@@ -76,6 +76,9 @@ let
     unset LUKS_PASSPHRASE
     set -x
 
+    # Readahead for the drives mounted above (pilab/default.nix).
+    ${pkgs.systemd}/bin/systemd-tmpfiles --create --prefix=/sys/fs/btrfs
+
     # nfs-server isn't started at boot (hw-config.nix): start it now that both
     # drives are mounted (mp= exports), which also re-reads the exports
     # instead of waiting out nfsd's export cache.
