@@ -206,6 +206,10 @@
       inputs.flake-compat.follows = "flake-compat";
     };
 
+    # Runs Windows games on Asahi without muvm (FEX + ARM64EC Wine). Keep its pinned
+    # nixpkgs: following ours would miss the binary cache and rebuild Wine.
+    propnix.url = "github:waltmck/propnix";
+
     # PiKVM daemon + the RPi kernel patches zerokvm's kernel is built with
     # (see machines/zerokvm/hw-config.nix). Only zerokvm consumes this.
     # Note that its revision feeds the kernel derivation hash, so bumping it

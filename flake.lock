@@ -1557,6 +1557,22 @@
         "type": "github"
       }
     },
+    "nixpkgs_8": {
+      "locked": {
+        "lastModified": 1795371335,
+        "narHash": "sha256-oa2P5WZer1A4wuhatl92JyHHEjrrOdIyuvTuI5LUi9Q=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "619c39f6eac5d1ed6b8f073a9414baf7034b2356",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "619c39f6eac5d1ed6b8f073a9414baf7034b2356",
+        "type": "github"
+      }
+    },
     "notion-desktop": {
       "inputs": {
         "nixpkgs": [
@@ -1665,6 +1681,24 @@
       "original": {
         "owner": "cachix",
         "repo": "git-hooks.nix",
+        "type": "github"
+      }
+    },
+    "propnix": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_8"
+      },
+      "locked": {
+        "lastModified": 1797036664,
+        "narHash": "sha256-DOMB9Kb6DF/bxd8zSBaxGI8uxf5wzWhOt/bMUJTVNWE=",
+        "owner": "waltmck",
+        "repo": "propnix",
+        "rev": "dab7cdd542bdfeff99eb861d2363c4bff5048113",
+        "type": "github"
+      },
+      "original": {
+        "owner": "waltmck",
+        "repo": "propnix",
         "type": "github"
       }
     },
@@ -1794,6 +1828,7 @@
         "nur": "nur",
         "opencode-prefix-editor": "opencode-prefix-editor",
         "pi400kb-nix": "pi400kb-nix",
+        "propnix": "propnix",
         "rbw": "rbw",
         "rockchip": "rockchip",
         "rosa-flake-pkgs": "rosa-flake-pkgs",

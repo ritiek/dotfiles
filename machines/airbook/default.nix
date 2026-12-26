@@ -23,6 +23,7 @@
     ./../../modules/netbird.nix
     ./../../modules/3proxy.nix
     ./../../modules/bifrost-failover.nix
+    inputs.propnix.nixosModules.propnix
   ];
 
   sops.secrets.ritiek_password_hash.neededForUsers = true;
@@ -100,6 +101,13 @@
     xdg-utils
 
     inputs.rose-pine-hyprcursor.packages.${pkgs.stdenv.hostPlatform.system}.default
+
+    # Local GOG offline installer extracted with innoextract into a plain host
+    # path, so propnix neither needs a GOG login nor copies 27 GB into the store.
+    (inputs.propnix.packages.aarch64-linux.skyrim-se.apply {
+      payloads = [ "/home/ritiek/games/skyrim-se" ];
+      icon.auto = false;
+    })
   ];
 
   # No waydroid: the Asahi kernel is built without binder.
@@ -130,6 +138,7 @@
     pipewire.jack.enable = true;
     upower.enable = true;
     udisks2.enable = true;
+    propnix.enable = true;
 
     # The power key defaults to poweroff, and suspend is off (see hw-config.nix).
     logind.settings.Login = {
