@@ -81,6 +81,17 @@ in
     ports = [
       "${toString webUIPort}:3000/tcp"
     ];
+    # The image's own command nests nine pnpm, concurrently and dotenv processes
+    # (~230MB) around these five. Check package.json's scripts when bumping it.
+    cmd = [
+      "node_modules/.bin/concurrently" "--restart-tries" "-1" "--restart-after" "5000"
+      "--names" "ingestion,indexing,scheduler,api,frontend"
+      "node packages/backend/dist/workers/ingestion.worker.js"
+      "node --max-old-space-size=$INDEXING_WORKER_MAX_OLD_SPACE_MB packages/backend/dist/workers/indexing.worker.js"
+      "node packages/backend/dist/jobs/schedulers/sync-scheduler.js"
+      "node apps/open-archiver/dist/index.js"
+      "cd packages/frontend && node build/index.js"
+    ];
     dependsOn = [
       "meilisearch"
       "postgres"
