@@ -8,6 +8,7 @@
     ./../../modules/netbird.nix
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
+    ./../../modules/journald.nix
   ];
 
   networking.hostName = "bifrost";

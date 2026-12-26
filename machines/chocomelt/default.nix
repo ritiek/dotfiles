@@ -13,6 +13,7 @@
     ./../../modules/sops.nix
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
+    ./../../modules/journald.nix
     ./../../modules/netbird.nix
     ./../../modules/usbipd.nix
   ];

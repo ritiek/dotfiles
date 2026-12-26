@@ -17,6 +17,7 @@
     ./../../modules/ssh.nix
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
+    ./../../modules/journald.nix
     ./../../modules/netbird.nix
     # ./../../modules/yubico-pam.nix
     # ./../../modules/usbip.nix

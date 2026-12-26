@@ -34,6 +34,7 @@ in
     ./../../modules/3proxy.nix
     ./../../modules/attic-watch-store.nix
     ./../../modules/net-tuning.nix
+    ./../../modules/journald.nix
     ./../../modules/wifi/network-manager.nix
     ./sd-image.nix
   ];

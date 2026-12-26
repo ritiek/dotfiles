@@ -16,6 +16,7 @@
     ./../../modules/wifi/network-manager.nix
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
+    ./../../modules/journald.nix
     ./../../modules/netbird.nix
     ./../../modules/usbipd.nix
   ];
@@ -257,9 +258,6 @@
     useTmpfs = false;
     cleanOnBoot = true;
   };
-
-  # SD card, no room for a growing journal (was ~4G).
-  services.journald.settings.Journal.SystemMaxUse = "1G";
 
   systemd.settings.Manager.RuntimeWatchdogSec = "360s";
 

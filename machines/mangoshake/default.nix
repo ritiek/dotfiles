@@ -29,6 +29,7 @@ in
     ./../../modules/wifi/network-manager.nix
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
+    ./../../modules/journald.nix
     ./../../modules/netbird.nix
   ];
 
