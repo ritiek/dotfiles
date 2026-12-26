@@ -51,6 +51,7 @@ in
     settings = {
       devices.pilab = {
         id = pilabId;
+        compression = "always";
         # chocomelt only ever pushes; it should not accept folders from pilab.
         autoAcceptFolders = false;
       };
