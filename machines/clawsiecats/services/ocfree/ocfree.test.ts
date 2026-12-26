@@ -153,6 +153,9 @@ test("only the well-known manifest is public; the provider and model list carry 
   expect(Object.keys(p.models)).toEqual(["free-a", "free-d"]);
   expect(p.models["free-a"].capabilities).toEqual({ tools: true, reasoning: { supported: true, effort: ["low", "high"] }, input: ["text", "image"], output: ["text"] });
   expect(p.models["free-a"].compatibility).toEqual({ reasoningField: "reasoning_content" });
+  expect(p.models["free-d"].type).toBe("decision");
+  expect(p.models["free-d"].package).toBe("@opencode/ai/providers/openai/decisions");
+  expect(p.models["free-d"].capabilities.output).toEqual(["decision"]);
 
   expect((await fetch(`${origin}/v1/models`)).status).toBe(401);
   const list: any = await (await fetch(`${origin}/v1/models`, { headers: { "x-ocfree-key": "k" } })).json();

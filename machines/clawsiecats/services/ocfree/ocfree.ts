@@ -71,13 +71,15 @@ const providerConfig = (models: any[], origin: string) => ({
         return [m.id, {
           name: m.name,
           family: m.family,
+          type: m.type,
           // Anthropic-format models get their own package; ocfree routes their /messages upstream.
-          package: api?.sdk?.opencodeai,
+          // Decision models' own posts to /systemone, which ocfree doesn't route; this one to /decisions.
+          package: m.type === "decision" ? "@opencode/ai/providers/openai/decisions" : api?.sdk?.opencodeai,
           capabilities: {
             tools: !!m.capabilities?.tools?.supported,
             reasoning: m.capabilities?.reasoning,
             input: [...new Set((m.modalities?.input ?? ["text"]).map(media))],
-            output: ["text"],
+            output: m.modalities?.output ?? ["text"],
           },
           limit: m.limit,
           ...(api?.compatibility?.reasoning_field && { compatibility: { reasoningField: api.compatibility.reasoning_field } }),
