@@ -155,6 +155,66 @@ let
       sleep 10
     done
   '';
+
+  # Dictation key: toggles hex. If hex isn't ready it is started and its speech model
+  # downloaded, with the progress in a notification. "start" does only that, for login.
+  hex-dictation = pkgs.writeShellScript "hex-dictation" ''
+    PATH=${lib.makeBinPath [ pkgs.unstable.anomaly-hex pkgs.jq pkgs.libnotify pkgs.util-linux pkgs.coreutils ]}:$PATH
+    if [ "$1" != start ] && hex dictation toggle; then exit; fi
+
+    # One at a time: while another runs, its notification is already on screen.
+    exec 9>"$XDG_RUNTIME_DIR/hex-dictation.lock"
+    flock -n 9 || exit 0
+    hex status >/dev/null || niri msg action spawn -- hex service
+
+    # Noctalia tells only the last sender that a notification was dismissed, so each update
+    # waits on it and replaces the previous one. A press after dismissing shows it again.
+    id=0 waiter=
+    notify() {
+      if [ -n "$waiter" ]; then kill "$waiter" 2>/dev/null || exit 0; fi
+      exec 8< <(exec notify-send -a Hex -p --wait -r "$id" -t "$1" Dictation "$2" 9>&-)
+      waiter=$!
+      read -r id <&8
+    }
+
+    asked= total=
+    for ((i = 0; ; i++)); do
+      read -r state detail < <(hex status --json | jq -r '.model |
+        if .preparing then "downloading \(.downloaded_bytes / 1000000 | floor)"
+        elif .installed then "ready"
+        else "missing \(.error // "")" end')
+      case $state in
+        ready) break ;;
+        downloading)
+          [ -n "$total" ] || total=$(hex model list --json | jq '.models[] | select(.selected).size
+            | split(" ") | (.[0] | tonumber) * (if .[1] == "GB" then 1000 else 1 end) | floor')
+          notify 0 "Downloading the speech model: $((100 * detail / total))% ($detail of $total MB)" ;;
+        missing)
+          # hex starts this download itself on its first run, and asking again would cancel it.
+          if [ -n "$asked" ]; then
+            notify 10000 "Couldn't download the speech model. Press the key to try again. $detail"
+            exit 1
+          elif [ -n "$detail" ] || [ "$i" -ge 8 ]; then
+            hex model install && asked=1
+          fi ;;
+        *)
+          if [ "$i" -ge 30 ]; then
+            notify 10000 "Hex didn't start."
+            exit 1
+          fi ;;
+      esac
+      sleep 1
+    done
+
+    if [ "$1" = start ] && [ -z "$waiter" ]; then exit; fi
+    for _ in {1..15}; do
+      status=$(hex status --json | jq -r .listener.status)
+      [ "$status" = Enabled ] && break
+      sleep 1
+    done
+    [ "$status" = Enabled ] && status="Ready. Press the key again to dictate."
+    notify 5000 "$status"
+  '';
 in
 {
   imports = [
@@ -179,6 +239,8 @@ in
     rose-pine-cursor
   ] ++ (if noctalia then [
     pkgs.noctalia
+    # From unstable, as nixpkgs-wayland's overlay makes ours miss the binary cache.
+    pkgs.unstable.anomaly-hex
   ] else [
     # Use Hyprland ecosystem tools instead of Sway equivalents
     hyprpaper     # Instead of swaybg
@@ -605,6 +667,7 @@ window-rule {
 ${if noctalia then ''
 // Unoffloaded like hyprlock/swayosd were, so the shell stays on the Intel GPU.
 spawn-at-startup ${lib.optionalString nvidia ''"nvidia-unoffload" ''}"noctalia"
+spawn-at-startup "${hex-dictation}" "start"
 
 window-rule {
   match app-id="dev.noctalia.Noctalia"
@@ -809,7 +872,13 @@ ${if noctalia then ''
 ${if hostName == "airbook" then ''
     Shift+XF86MonBrightnessUp { spawn "noctalia" "msg" "keyboard-backlight-up"; }
     Shift+XF86MonBrightnessDown { spawn "noctalia" "msg" "keyboard-backlight-down"; }
+
+    // Dictation key (F5 without Fn). A toggle, as niri has no key-release binds.
+    XF86AudioMicMute repeat=false { spawn "${hex-dictation}"; }
 '' else ''
+    // Dictation
+    F12 repeat=false { spawn "${hex-dictation}"; }
+
     Shift+XF86MonBrightnessUp { spawn "brightnessctl" "-d" "asus*screenpad" "set" "5%+"; }
     Shift+XF86MonBrightnessDown { spawn "brightnessctl" "-d" "asus*screenpad" "set" "5%-"; }
 ''}
