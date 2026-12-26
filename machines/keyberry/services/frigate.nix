@@ -83,6 +83,15 @@ in
   # The V4L2 decoder (/dev/video10) is root:video.
   systemd.services.frigate.serviceConfig.SupplementaryGroups = [ "video" ];
 
+  # Frigate grew to 10GB of the 4GB (in zram) over 12 days while its cameras
+  # were unreachable; fresh it uses 2.5GB. Drop this once the leak is gone.
+  systemd.services.frigate-weekly-restart = {
+    description = "Restart Frigate to release leaked memory";
+    startAt = "Sun 04:30";
+    serviceConfig.Type = "oneshot";
+    script = "systemctl try-restart frigate.service";
+  };
+
   # nginx vhost with frigate's login (admin password is printed in
   # `journalctl -u frigate` on first start).
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 80 ];
