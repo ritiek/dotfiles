@@ -38,6 +38,7 @@ in
     settings = {
       devices.pilab = {
         id = pilabId;
+        compression = "always";
         autoAcceptFolders = false;
       };
 
