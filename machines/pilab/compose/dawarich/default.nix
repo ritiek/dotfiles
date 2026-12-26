@@ -11,7 +11,6 @@ in
     restartUnits = [
       "docker-dawarich.service"
       "docker-dawarich_db.service"
-      "docker-dawarich_sidekiq.service"
     ];
   };
 
@@ -28,6 +27,13 @@ in
     environment = {
       "APPLICATION_HOSTS" = "pilab.lion-zebra.ts.net,localhost";
       "APPLICATION_PROTOCOL" = "http";
+      # Sidekiq runs inside the web process (upstream's default), saving a
+      # second copy of the Rails app in memory.
+      "SIDEKIQ_EMBEDDED" = "true";
+      "WEB_CONCURRENCY" = "0";
+      "BACKGROUND_PROCESSING_CONCURRENCY" = "3";
+      "SELF_HOSTED" = "true";
+      "STORE_GEODATA" = "true";
       "DATABASE_HOST" = "dawarich_db";
       "DATABASE_NAME" = "dawarich_development";
 
@@ -79,6 +85,7 @@ in
       # to make Docker happy.
       # "--entrypoint=[\"web-entrypoint.sh\"]"
       "--entrypoint=web-entrypoint.sh"
+      "--stop-timeout=60" # lets running background jobs finish
       "--health-cmd=wget -qO - http://127.0.0.1:3000/api/v1/health | grep -q '\"status\"\\s*:\\s*\"ok\"'"
       "--health-interval=60s"
       "--health-retries=30"
@@ -190,76 +197,6 @@ in
       "${homelabMediaPath}/services/dawarich/shared"
     ];
   };
-  virtualisation.oci-containers.containers."dawarich_sidekiq" = {
-    image = "freikin/dawarich:latest";
-    environment = {
-      "APPLICATION_HOSTS" = "localhost";
-      "APPLICATION_PROTOCOL" = "http";
-      "BACKGROUND_PROCESSING_CONCURRENCY" = "3";
-      "DATABASE_HOST" = "dawarich_db";
-      "DATABASE_NAME" = "dawarich_development";
-      "DISTANCE_UNIT" = "km";
-      "ENABLE_TELEMETRY" = "false";
-      "PROMETHEUS_EXPORTER_ENABLED" = "false";
-      "PROMETHEUS_EXPORTER_HOST" = "dawarich";
-      "PROMETHEUS_EXPORTER_PORT" = "9394";
-      "RAILS_ENV" = "development";
-      "REDIS_URL" = "redis://dawarich_redis:6379";
-      "SELF_HOSTED" = "true";
-      "STORE_GEODATA" = "true";
-    };
-    environmentFiles = [
-      config.sops.secrets."compose/dawarich.env".path
-    ];
-    volumes = [
-      "${homelabMediaPath}/services/dawarich/public:/var/app/public:rw"
-      "${homelabMediaPath}/services/dawarich/watched:/var/app/tmp/imports/watched:rw"
-      "${homelabMediaPath}/services/dawarich/storage:/var/app/storage:rw"
-    ];
-    cmd = [ "sidekiq" ];
-    dependsOn = [
-      "dawarich"
-      "dawarich_db"
-      "dawarich_redis"
-    ];
-    log-driver = "journald";
-    autoStart = false;
-    extraOptions = [
-      "--entrypoint=sidekiq-entrypoint.sh"
-      # Was: `bundle exec sidekiqmon processes | grep ${HOSTNAME}` every 10s.
-      # That booted a full Ruby/Rails VM (~150MB RSS) six times a minute on an
-      # 8GB host, orphaned `bundle`/`grep` zombies onto sidekiq's PID 1 (which
-      # does not reap), and still reported "Processes (0)" -> permanently
-      # unhealthy, even though sidekiq was demonstrably running jobs.
-      # The bracket keeps pgrep from matching its own `sh -c` wrapper cmdline.
-      "--health-cmd=pgrep -f '[s]idekiq' > /dev/null"
-      "--health-interval=60s"
-      "--health-retries=3"
-      "--health-start-period=30s"
-      "--health-timeout=10s"
-      "--network-alias=dawarich_sidekiq"
-      "--network=dawarich_dawarich"
-    ];
-  };
-  systemd.services."docker-dawarich_sidekiq" = {
-    serviceConfig = {
-      Restart = lib.mkOverride 90 "always";
-      RestartMaxDelaySec = lib.mkOverride 90 "1m";
-      RestartSec = lib.mkOverride 90 "100ms";
-      RestartSteps = lib.mkOverride 90 9;
-    };
-    after = [
-      "docker-network-dawarich_dawarich.service"
-    ];
-    requires = [
-      "docker-network-dawarich_dawarich.service"
-    ];
-    unitConfig.RequiresMountsFor = [
-      "${homelabMediaPath}/services/dawarich/public"
-      "${homelabMediaPath}/services/dawarich/watched"
-    ];
-  };
-
   # Networks
   systemd.services."docker-network-dawarich_dawarich" = {
     path = [ pkgs.docker ];

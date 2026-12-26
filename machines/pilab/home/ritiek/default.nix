@@ -127,7 +127,7 @@ let
       # systemctl start docker-ollama.service
       systemctl start autostart-open-webui.service
       systemctl start autostart-pwpush.service
-      systemctl start docker-dawarich.service docker-dawarich_sidekiq.service
+      systemctl start docker-dawarich.service
       # systemctl start docker-rustdesk-hbbs.service
       # systemctl start docker-simplexchat-xftp-server.service docker-simplexchat-smp-server.service
       systemctl start autostart-nitter.service
