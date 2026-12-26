@@ -154,7 +154,7 @@ let
       systemctl start docker-open-design.service
       systemctl start docker-meridian-proxy.service
       systemctl start docker-bifrost.service
-      systemctl start docker-ryot.service
+      systemctl start autostart-ryot.service
       # systemctl start docker-audiomuse-ai-flask-app.service docker-audiomuse-ai-worker-instance.service
       systemctl start autostart-grampsweb.service
       systemctl start autostart-readeck.service
@@ -366,7 +366,7 @@ in
         systemctl stop autostart-linkding.service docker-compose-linkding-root.target
         systemctl stop docker-compose-open-archiver-root.target
         systemctl stop docker-compose-meridian-root.target
-        systemctl stop docker-ryot.service docker-ryot-db.service docker-compose-ryot-root.target
+        systemctl stop autostart-ryot.service docker-compose-ryot-root.target
         # systemctl stop docker-compose-audiomuse-root.target
         systemctl stop autostart-grampsweb.service docker-compose-grampsweb-root.target
         systemctl stop autostart-readeck.service docker-compose-readeck-root.target

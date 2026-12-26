@@ -187,6 +187,13 @@
             };
           }
           {
+            "Ryot" = {
+              icon = "ryot";
+              href = "http://pilab.lion-zebra.ts.net:8001";
+              description = "Media Tracking";
+            };
+          }
+          {
             "Readeck" = {
               icon = "readeck";
               href = "http://pilab.lion-zebra.ts.net:2399";
