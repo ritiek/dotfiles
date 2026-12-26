@@ -226,6 +226,20 @@
   systemd.user.services.pipewire-pulse.wantedBy = [ "default.target" ];
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 4713 ];
 
+  # Keep audio and the tailnet link carrying it in RAM: swapped out, tailscaled
+  # froze for up to a second and the speaker dropped out. A reservation only
+  # counts if every parent has it too, hence the slices.
+  systemd.slices = {
+    system.sliceConfig.MemoryLow = "64M";
+    user.sliceConfig.MemoryLow = "64M";
+    user-1000.sliceConfig.MemoryLow = "64M";
+  };
+  systemd.services.tailscaled.serviceConfig.MemoryLow = "64M";
+  systemd.services."user@".serviceConfig.MemoryLow = "64M";
+  systemd.user.slices.session.sliceConfig.MemoryLow = "64M";
+  systemd.user.services.pipewire.serviceConfig.MemoryLow = "24M";
+  systemd.user.services.pipewire-pulse.serviceConfig.MemoryLow = "24M";
+
   hardware.bluetooth = {
     enable = true;
     powerOnBoot = true;

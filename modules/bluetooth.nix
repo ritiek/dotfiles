@@ -20,6 +20,9 @@ let
           "tunnel.mode" = "sink";
           "pulse.server.address" = "tcp:radrubble.lion-zebra.ts.net:4713";
           "reconnect.interval.ms" = 5000;
+          # Half of this has to cover the speaker's own ~140ms delay plus
+          # radrubble's stalls under memory pressure; 600 still dropped out.
+          "pulse.latency" = 1000;
           "stream.props" = {
             "node.name" = "radrubble-speaker";
             "node.description" = "Tribit XSound Go (radrubble)";
