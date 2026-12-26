@@ -21,6 +21,7 @@
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
     ./../../modules/journald.nix
+    ./../../modules/memory-reserve.nix
     ./../../modules/netbird.nix
   ];
 

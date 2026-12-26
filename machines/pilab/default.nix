@@ -18,6 +18,7 @@
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
     ./../../modules/journald.nix
+    ./../../modules/memory-reserve.nix
     ./../../modules/netbird.nix
     ./../../modules/attic-watch-store.nix
     ./../../modules/usbipd.nix
@@ -514,11 +515,6 @@
   boot.kernel.sysctl = {
     "vm.swappiness" = 180;
     "vm.page-cluster" = 0;
-    # khugepaged raises min_free_kbytes to 400MB here (16K pages x 8 fake NUMA
-    # nodes), leaving 500-600MB of RAM unused. The scale factor keeps enough
-    # headroom for kswapd to stay ahead of direct reclaim.
-    "vm.min_free_kbytes" = 65536;
-    "vm.watermark_scale_factor" = 100;
     "vm.watermark_boost_factor" = 0;
   };
 

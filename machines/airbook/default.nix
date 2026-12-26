@@ -19,6 +19,7 @@
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
     ./../../modules/journald.nix
+    ./../../modules/memory-reserve.nix
     ./../../modules/netbird.nix
     ./../../modules/3proxy.nix
     ./../../modules/bifrost-failover.nix
@@ -207,6 +208,8 @@
       nerd-fonts.jetbrains-mono
     ];
   };
+
+  boot.kernel.sysctl."vm.watermark_scale_factor" = 50; # 1% of 16GB is more than it needs
 
   zramSwap = {
     enable = true;

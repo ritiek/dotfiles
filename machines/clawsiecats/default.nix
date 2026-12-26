@@ -13,6 +13,7 @@
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
     ./../../modules/journald.nix
+    ./../../modules/memory-reserve.nix
     ./../../modules/netbird.nix
     ./../../modules/3proxy.nix
   ];
@@ -165,6 +166,7 @@
 
   # bbr/fq now come from modules/net-tuning.nix.
   boot.kernel.sysctl = {
+    "vm.watermark_scale_factor" = 150; # 1% of 2GB is too little headroom
     "net.ipv4.ip_forward" = 1;
     "net.ipv6.conf.all.forwarding" = 1;
   };
