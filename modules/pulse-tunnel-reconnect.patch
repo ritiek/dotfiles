@@ -1,0 +1,29 @@
+Reconnecting tears down the old connection, whose callbacks then schedule another
+reconnect, so once a stream fails even a healthy connection is dropped every
+reconnect.interval.ms. Also a late volume update could use the destroyed stream.
+
+--- a/src/modules/module-pulse-tunnel.c
++++ b/src/modules/module-pulse-tunnel.c
+@@ -513,10 +513,12 @@
+ 		pa_threaded_mainloop_lock(impl->pa_mainloop);
+ 	}
+ 	if (impl->pa_stream) {
++		pa_stream_set_state_callback(impl->pa_stream, NULL, NULL);
+ 		pa_stream_unref(impl->pa_stream);
+ 		impl->pa_stream = NULL;
+ 	}
+ 	if (impl->pa_context) {
++		pa_context_set_state_callback(impl->pa_context, NULL, NULL);
+ 		pa_context_disconnect(impl->pa_context);
+ 		pa_context_unref(impl->pa_context);
+ 		impl->pa_context = NULL;
+@@ -860,7 +862,8 @@
+ 			channels, soft_vols);
+ 	param = spa_pod_builder_pop(&b, &f[0]);
+ 
+-	pw_stream_set_param(impl->stream, SPA_PARAM_Props, param);
++	if (impl->stream)
++		pw_stream_set_param(impl->stream, SPA_PARAM_Props, param);
+ 	return 0;
+ }
+ 

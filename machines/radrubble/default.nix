@@ -132,7 +132,7 @@
       extraGroups = [
         "wheel"
         "hermes"
-        "pipewire" # realtime priority, so audio doesn't stutter under load
+        "pipewire" # higher CPU priority for audio (this kernel refuses realtime)
       ];
       openssh.authorizedKeys.keys = [
         "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINmHZVbmzdVkoONuoeJhfIUDRvbhPeaSkhv0LXuNIyFfAAAAEXNzaDpyaXRpZWtAeXViaWth"

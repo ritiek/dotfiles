@@ -1,4 +1,37 @@
 { pkgs, ... }:
+let
+  patchedPipewire = pkgs.pipewire.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./pulse-tunnel-reconnect.patch ];
+  });
+
+  speakerTunnel = pkgs.writeText "radrubble-speaker.conf" (builtins.toJSON {
+    "context.spa-libs" = {
+      "audio.convert.*" = "audioconvert/libspa-audioconvert";
+      "support.*" = "support/libspa-support";
+    };
+    "context.modules" = [
+      { name = "libpipewire-module-rt"; flags = [ "ifexists" "nofail" ]; }
+      { name = "libpipewire-module-protocol-native"; }
+      { name = "libpipewire-module-client-node"; }
+      { name = "libpipewire-module-adapter"; }
+      {
+        name = "libpipewire-module-pulse-tunnel";
+        args = {
+          "tunnel.mode" = "sink";
+          "pulse.server.address" = "tcp:radrubble.lion-zebra.ts.net:4713";
+          "reconnect.interval.ms" = 5000;
+          "stream.props" = {
+            "node.name" = "radrubble-speaker";
+            "node.description" = "Tribit XSound Go (radrubble)";
+            # Otherwise any other running stream (e.g. hex on the mic) keeps
+            # this sending silence to radrubble forever.
+            "node.want-driver" = false;
+          };
+        };
+      }
+    ];
+  });
+in
 {
   hardware.bluetooth = {
     enable = true;
@@ -32,22 +65,16 @@
   ];
 
   # The Tribit speaker radrubble is connected to, as an ordinary output here.
-  services.pipewire.extraConfig.pipewire."50-radrubble-speaker"."context.modules" = [
-    {
-      name = "libpipewire-module-pulse-tunnel";
-      flags = [ "ifexists" "nofail" ];
-      args = {
-        "tunnel.mode" = "sink";
-        "pulse.server.address" = "tcp:radrubble.lion-zebra.ts.net:4713";
-        "reconnect.interval.ms" = 5000;
-        "stream.props" = {
-          "node.name" = "radrubble-speaker";
-          "node.description" = "Tribit XSound Go (radrubble)";
-          # Otherwise any other running stream (e.g. hex on the mic) keeps
-          # this sending silence to radrubble forever.
-          "node.want-driver" = false;
-        };
-      };
-    }
-  ];
+  # A process of its own instead of pipewire's extraConfig: it needs a patched
+  # pipewire, and patching the system's would rebuild everything that uses it.
+  systemd.user.services.radrubble-speaker = {
+    wantedBy = [ "pipewire.service" ];
+    bindsTo = [ "pipewire.service" ];
+    after = [ "pipewire.service" ];
+    serviceConfig = {
+      ExecStart = "${patchedPipewire}/bin/pipewire -c ${speakerTunnel}";
+      Restart = "always";
+      RestartSec = 5;
+    };
+  };
 }
