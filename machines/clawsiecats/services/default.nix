@@ -563,6 +563,10 @@ let
   #   };
   # };
 
+  # Both default to a 3GB Java heap, on a 2GB machine.
+  systemd.services.jitsi-videobridge2.environment.VIDEOBRIDGE_MAX_MEMORY = "512m";
+  systemd.services.jicofo.environment.JICOFO_MAX_MEMORY = "384m";
+
   services = {
     jitsi-meet = {
       enable = true;
