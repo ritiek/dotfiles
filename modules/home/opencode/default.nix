@@ -85,6 +85,30 @@ let
     hash = "sha256-C4iPchmp1pFVe7eCRJZoatRPHe08yp5T09DsAAjJbPk=";
   };
 
+  # opencode-models-discovery, patched to register decision models as such (it lists every
+  # model as chat, which the classify tool can't use) and to take its settings from the plugin
+  # options: OpenCode sends unknown provider options along with a decision, which OpenAI rejects.
+  models-discovery = pkgs.applyPatches {
+    name = "opencode-models-discovery-2.2.1";
+    src = pkgs.fetchzip {
+      url = "https://registry.npmjs.org/opencode-models-discovery/-/opencode-models-discovery-2.2.1.tgz";
+      hash = "sha256-v3v53PlLjrt9crajBywOKzUtFBRoChXcH43/SQZMr24=";
+    };
+    postPatch = ''
+      substituteInPlace dist/runtime.js --replace-fail \
+        'parseProviderDiscoveryOptions(settings.modelsDiscovery)' \
+        'parseProviderDiscoveryOptions(ctx.options?.[entry.id])' --replace-fail \
+        '  const isReasoning = typeof resultDraft.reasoning === "boolean"' \
+        '  if (rawModel.architecture?.output_modalities?.includes("decision")) {
+          mapped.type = "decision";
+          mapped.package = "@opencode/ai/providers/openai/decisions";
+          capabilities.tools = false;
+          capabilities.output = ["decision"];
+        }
+        const isReasoning = typeof resultDraft.reasoning === "boolean"'
+    '';
+  };
+
   # Env var -> sops secret, exported to opencode (and its background server) at
   # launch. OPENCODE_API_KEY connects OpenCode Go; a saved /connect account for
   # the same provider overrides it, so don't keep one.
@@ -414,17 +438,6 @@ in
           options = {
             baseURL = "${bifrostURL}/openai/v1";
             apiKey = "{file:${config.sops.secrets."bifrost_vk.key".path}}";
-            modelsDiscovery = {
-              enabled = true;
-              # Bifrost's list is OpenRouter-shaped; this format reads `name`
-              # ("Meridian/Claude Opus 5.5"), limits and reasoning efforts.
-              modelInfoFormat = "openrouter";
-              # The 3s default is shorter than Bifrost's listing takes on a busy
-              # pilab; on a timeout the models arrive without names or variants.
-              timeoutMs = 30000;
-              smartModelName = true;
-              pruneMissing = true;
-            };
           };
         };
       };
@@ -871,7 +884,19 @@ in
         # /edit-prefix: edit the system prompt and history the model sees in $EDITOR.
         "${inputs.opencode-prefix-editor.packages.${pkgs.stdenv.hostPlatform.system}.default}"
         "opencode-handoff@0.7.0"
-      ] ++ lib.optional hasBifrostKey "opencode-models-discovery@2.2.1";
+      ] ++ lib.optional hasBifrostKey [ "${models-discovery}" {
+        bifrost = {
+          enabled = true;
+          # Bifrost's list is OpenRouter-shaped; this format reads `name`
+          # ("Meridian/Claude Opus 5.5"), limits and reasoning efforts.
+          modelInfoFormat = "openrouter";
+          # The 3s default is shorter than Bifrost's listing takes on a busy
+          # pilab; on a timeout the models arrive without names or variants.
+          timeoutMs = 30000;
+          smartModelName = true;
+          pruneMissing = true;
+        };
+      } ];
 
       autoupdate = false;
     };
