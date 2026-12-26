@@ -37,6 +37,11 @@ in
     # stack.env so it stays readable and diffable; docker -e overrides
     # --env-file, so these win regardless.
     environment = {
+      # Once a day (22:00 UTC, 03:30 IST) instead of every minute. Each new
+      # email made Meilisearch rework its whole 5GB index, ~32 passes a day (one
+      # took 14 hours), and those random writes were most of the wear on
+      # HOMELAB_MEDIA. A pass costs about the same for one email or a hundred.
+      SYNC_FREQUENCY = "0 22 * * *";
       # v0.6.0 made indexing and ingestion concurrent, defaulting to 4 and
       # 3. v0.5.0 processed one item at a time, so accepting the defaults
       # would be a real step up in peak memory on an 8GB host that is
