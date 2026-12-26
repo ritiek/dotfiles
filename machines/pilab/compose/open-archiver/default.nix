@@ -122,6 +122,8 @@ in
     # Meilisearch refuses to open a DB written by a different version, so
     # this bump requires the old data.ms to be moved aside first. That is
     # safe here: the index is a secondary store rebuilt from Postgres.
+    # A rebuilt index also needs `prefixSearch: disabled` set again through the
+    # settings API: updating the partial-word tables was 98% of a 14-hour pass.
     image = "getmeili/meilisearch:v1.38";
     environmentFiles = [
       config.sops.secrets."compose/open-archiver.env".path
