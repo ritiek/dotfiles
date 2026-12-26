@@ -9,11 +9,13 @@ const hits: Record<string, number> = {};
 const seen: Record<string, string | null> = {}; // authorization header each fake received
 const ua: Record<string, string | null> = {}; // user-agent each fake received
 const cf = { "cf-ray": "test" };
-// Upstream /models: one free model, one paid.
+// Upstream /models: a free chat model, a free decision model, and a paid one.
 const catalog = [
   { id: "free-a", name: "Free A", family: "fa", cost: { text: { input: { price: 0 } } }, limit: { context: 1000, output: 100 },
     modalities: { input: ["text", "image/png", "image/jpeg"] }, capabilities: { tools: { supported: true }, reasoning: { supported: true, effort: ["low", "high"] } },
     api: { "chat-completions": { sdk: { opencodeai: "@opencode/ai/providers/openai-compatible" }, compatibility: { reasoning_field: "reasoning_content" } } } },
+  { id: "free-d", name: "Free D", type: "decision", cost: { text: { input: { price: 0 } } }, limit: { context: 64 },
+    modalities: { input: ["text", "image/png"], output: ["decision"] }, api: {} },
   { id: "paid-b", name: "Paid B", cost: { text: { input: { price: 2 } } }, api: {} },
 ];
 
@@ -148,7 +150,7 @@ test("only the well-known manifest is public; the provider and model list carry 
   const cfg: any = await (await fetch(`${origin}/opencode/config`, { headers: { authorization: "Bearer k" } })).json();
   const p = cfg.providers.clawsiecats;
   expect(p.settings).toEqual({ baseURL: `${origin}/opencode`, apiKey: "{env:CLAWSIECATS_API_KEY}" });
-  expect(Object.keys(p.models)).toEqual(["free-a"]);
+  expect(Object.keys(p.models)).toEqual(["free-a", "free-d"]);
   expect(p.models["free-a"].capabilities).toEqual({ tools: true, reasoning: { supported: true, effort: ["low", "high"] }, input: ["text", "image"], output: ["text"] });
   expect(p.models["free-a"].compatibility).toEqual({ reasoningField: "reasoning_content" });
 
@@ -157,9 +159,12 @@ test("only the well-known manifest is public; the provider and model list carry 
   expect(list.data).toEqual([{
     id: "free-a", object: "model", name: "Free A", context_length: 1000, max_completion_tokens: 100,
     reasoning: { supported_efforts: ["low", "high"] },
+  }, {
+    id: "free-d", object: "model", name: "Free D", context_length: 64,
+    architecture: { input_modalities: ["text", "image"], output_modalities: ["decision"] },
   }]);
   const raw: any = await (await fetch(`${origin}/opencode/models`, { headers: { "x-ocfree-key": "k" } })).json();
-  expect(raw.data.map((m: any) => m.id)).toEqual(["free-a"]);
+  expect(raw.data.map((m: any) => m.id)).toEqual(["free-a", "free-d"]);
 });
 
 test("a wrong key is refused, and the key never reaches the gateway", async () => {

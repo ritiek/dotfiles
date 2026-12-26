@@ -310,6 +310,8 @@ export function serve(o: Options) {
             context_length: m.limit?.context, max_completion_tokens: m.limit?.output,
             // OpenRouter's shape, which gateways such as Bifrost pass on as thinking levels.
             ...(m.capabilities?.reasoning?.effort?.length && { reasoning: { supported_efforts: m.capabilities.reasoning.effort } }),
+            // Marks the models that answer on /opencode/decisions instead of chat.
+            ...(m.type === "decision" && { architecture: { input_modalities: [...new Set((m.modalities?.input ?? ["text"]).map(media))], output_modalities: ["decision"] } }),
           })),
         });
       }
