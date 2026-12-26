@@ -20,9 +20,13 @@ let
     requiredMountPoint = homelabMediaPath;
     idleCheckInterval = "*:0/30";
     # Downloads run without any open connection. Only stop once celery confirms
-    # it has no active task; it doesn't answer while still starting up.
+    # it has no active task; it doesn't answer while still starting up. After a
+    # crash with no celery process there is nothing to download either: stop
+    # instead of crash-looping (Elasticsearch timeouts) with the stack up.
     stopCommand = ''
-      if ${pkgs.docker}/bin/docker exec tubearchivist celery -A task inspect -t 10 active | grep -q -- "- empty -"; then
+      restarts=$(systemctl show -p NRestarts --value docker-tubearchivist.service)
+      if { [ "$restarts" -gt 0 ] && ! ${pkgs.docker}/bin/docker top tubearchivist | grep -q celery; } \
+        || ${pkgs.docker}/bin/docker exec tubearchivist celery -A task inspect -t 10 active | grep -q -- "- empty -"; then
         systemctl stop docker-compose-tubearchivist-root.target
       else
         echo "Tasks still active (or celery not ready), keeping TubeArchivist running"

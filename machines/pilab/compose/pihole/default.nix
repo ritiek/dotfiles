@@ -129,8 +129,11 @@ in
       last=$(docker exec pihole pihole-FTL sqlite3 /etc/pihole/pihole-FTL.db \
         "SELECT CAST(max(timestamp) AS INT) FROM query_storage;") || exit 0
       age=$(( $(date +%s) - ''${last:-0} ))
-      echo "Newest query is ''${age}s old"
-      if [ "$age" -gt 600 ]; then
+      up=$(( $(date +%s) - $(date -d "$(docker inspect -f '{{.State.StartedAt}}' pihole)" +%s) ))
+      echo "Newest query is ''${age}s old, Pi-hole up for ''${up}s"
+      # Importing the DB at startup can take longer than 10 minutes under load;
+      # restarting before it finishes loops forever.
+      if [ "$age" -gt 600 ] && [ "$up" -gt 1800 ]; then
         echo "Restarting docker-pihole"
         systemctl try-restart docker-pihole.service
       fi
