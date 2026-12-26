@@ -420,6 +420,14 @@
   # };
 
   powerManagement.cpuFreqGovernor = "schedutil";
+  boot.kernelParams = [
+    # glibc asks for huge pages by default on ARM since 2.43; without them
+    # Frigate uses ~200MB less.
+    "transparent_hugepage=never"
+    # Per-allocation accounting for debugging the kernel, on by default in nixpkgs.
+    "sysctl.vm.mem_profiling=never"
+  ];
+
   zramSwap = {
     enable = true;
     memoryPercent = 200;

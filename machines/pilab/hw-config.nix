@@ -70,6 +70,9 @@ in
     # and IO, which on this host matters far more than load average: the box
     # sits ~50% CPU-idle while refaulting several MB/s out of zram.
     "psi=1"
+
+    # Per-allocation accounting for debugging the kernel, on by default in nixpkgs.
+    "sysctl.vm.mem_profiling=never"
   ];
 
   boot.supportedFilesystems = [ "ntfs" ];
