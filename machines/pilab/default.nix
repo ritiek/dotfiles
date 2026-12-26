@@ -525,12 +525,6 @@
   # asked for. The LUKS drives mount later: homelab-mount re-applies this.
   systemd.tmpfiles.settings."10-btrfs-readahead"."/sys/fs/btrfs/*/bdi/read_ahead_kb".w.argument = "128";
 
-  # In RAM only: journald's mmap'd files wrote ~70GB a day to the NVMe.
-  services.journald.settings.Journal = {
-    Storage = "volatile";
-    RuntimeMaxUse = "64M";
-  };
-
   networking.localCommands = ''
     # Prioritize default route over Tailscale route for default gateway.
     ip rule del to 192.168.2.0/24 priority 2500 lookup main 2>/dev/null || true
