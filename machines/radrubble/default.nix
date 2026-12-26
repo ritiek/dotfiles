@@ -132,6 +132,7 @@
       extraGroups = [
         "wheel"
         "hermes"
+        "pipewire" # realtime priority, so audio doesn't stutter under load
       ];
       openssh.authorizedKeys.keys = [
         "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINmHZVbmzdVkoONuoeJhfIUDRvbhPeaSkhv0LXuNIyFfAAAAEXNzaDpyaXRpZWtAeXViaWth"
@@ -185,7 +186,8 @@
       };
     };
 
-    # Bluetooth speaker output for Hermes TTS (pw-play as ritiek).
+    # Bluetooth speaker output for Hermes TTS (pw-play as ritiek) and for the
+    # other machines (see modules/bluetooth.nix).
     # Headless: socket activation never triggers without a login, so
     # wireplumber is started at boot (see wantedBy below + linger).
     pipewire = {
@@ -193,6 +195,10 @@
       socketActivation = false;
       alsa.enable = true;
       pulse.enable = true;
+      extraConfig.pipewire-pulse."50-network"."pulse.properties" = {
+        "server.address" = [ "unix:native" "tcp:4713" ];
+        "pulse.allow-module-loading" = false;
+      };
       wireplumber = {
         enable = true;
         configPackages = [
@@ -217,6 +223,8 @@
   };
 
   systemd.user.services.wireplumber.wantedBy = [ "default.target" ];
+  systemd.user.services.pipewire-pulse.wantedBy = [ "default.target" ];
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 4713 ];
 
   hardware.bluetooth = {
     enable = true;

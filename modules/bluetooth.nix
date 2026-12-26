@@ -30,4 +30,24 @@
       }
     '')
   ];
+
+  # The Tribit speaker radrubble is connected to, as an ordinary output here.
+  services.pipewire.extraConfig.pipewire."50-radrubble-speaker"."context.modules" = [
+    {
+      name = "libpipewire-module-pulse-tunnel";
+      flags = [ "ifexists" "nofail" ];
+      args = {
+        "tunnel.mode" = "sink";
+        "pulse.server.address" = "tcp:radrubble.lion-zebra.ts.net:4713";
+        "reconnect.interval.ms" = 5000;
+        "stream.props" = {
+          "node.name" = "radrubble-speaker";
+          "node.description" = "Tribit XSound Go (radrubble)";
+          # Otherwise any other running stream (e.g. hex on the mic) keeps
+          # this sending silence to radrubble forever.
+          "node.want-driver" = false;
+        };
+      };
+    }
+  ];
 }

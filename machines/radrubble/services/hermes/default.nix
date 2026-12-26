@@ -96,15 +96,22 @@ let
     [ -n "$tp" ] || exit 1
     vol() { $busctl get-property org.bluez "$tp" org.bluez.MediaTransport1 Volume | cut -d' ' -f2; }
     setvol() { $busctl set-property org.bluez "$tp" org.bluez.MediaTransport1 Volume q "$1"; }
+    # Audio from other machines plays through the same speaker volume, so mute
+    # it during the reply instead of making it louder.
+    # shortcut: a stream that starts mid-reply isn't muted, loop this if it matters
+    others=
+    mute() { for id in $others; do ${pkgs.wireplumber}/bin/wpctl set-mute "$id" "$1"; done; }
     prev=$(vol)
     $pwcat -p --raw --format s16 --rate 48000 --channels 2 --target "$node" - < /dev/zero & keep=$!
-    trap 'kill $keep' EXIT
+    trap 'mute 0; kill $keep' EXIT
     # No change within ~6s: the speaker's level is still the one we have.
     for _ in $(seq 25); do
       sleep 0.2
       cur=$(vol)
       [ "$cur" = "$prev" ] || { prev=$cur; break; }
     done
+    others=$(${pkgs.pipewire}/bin/pw-dump | ${pkgs.jq}/bin/jq '.[] | select(.info.props["client.api"] == "pipewire-pulse" and .info.props["media.class"] == "Stream/Output/Audio" and (.info.params.Props[0].mute | not)) | .id')
+    mute 1
     setvol $hw
     $pwcat -p --target "$node" /proc/self/fd/8 & play=$!
     while kill -0 $play 2>/dev/null; do
