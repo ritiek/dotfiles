@@ -61,6 +61,9 @@ buildGo127Module {
     # GitHub Copilot has no custom provider config to carry a display name, so
     # its catalog entries read like Meridian's ("Claude Opus 5.5" on both).
     ./copilot-display-name.patch
+    # Decision models (OpenCode's classify tool) on OpenCode Go and GitHub Copilot,
+    # which upstream answers with "decisions is not supported".
+    ./decisions.patch
   ];
 
   modRoot = "transports";

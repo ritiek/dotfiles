@@ -1,0 +1,280 @@
+diff --git a/core/providers/githubcopilot/githubcopilot.go b/core/providers/githubcopilot/githubcopilot.go
+index b6aebb8..d60c57b 100644
+--- a/core/providers/githubcopilot/githubcopilot.go
++++ b/core/providers/githubcopilot/githubcopilot.go
+@@ -26,6 +26,7 @@ import (
+ 
+ 	"github.com/maximhq/bifrost/core/providers/anthropic"
+ 	"github.com/maximhq/bifrost/core/providers/openai"
++	"github.com/maximhq/bifrost/core/providers/typesafe"
+ 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
+ 	schemas "github.com/maximhq/bifrost/core/schemas"
+ 	"github.com/valyala/fasthttp"
+@@ -431,9 +432,46 @@ func (p *githubCopilotProvider) Rerank(ctx *schemas.BifrostContext, key schemas.
+ 	return nil, providerUtils.NewUnsupportedOperationError(schemas.RerankRequest, p.GetProviderKey())
+ }
+ 
+-// Decision is not supported by the githubCopilot provider.
++// Decision performs a decision request to the Copilot API. Like Azure, Copilot serves
++// Microsoft's decision models in Typesafe's systemone shape and OpenAI's in OpenAI's.
+ func (p *githubCopilotProvider) Decision(ctx *schemas.BifrostContext, key schemas.Key, request *schemas.BifrostDecisionRequest) (*schemas.BifrostDecisionResponse, *schemas.BifrostError) {
+-	return nil, providerUtils.NewUnsupportedOperationError(schemas.DecisionRequest, p.GetProviderKey())
++	creds, bErr := resolveCredentials(ctx, key, p.exchangeClient, p.networkConfig.BaseURL, p.logger)
++	if bErr != nil {
++		return nil, bErr
++	}
++	headers := buildAuthHeaders(creds, request.Input.NonTextPartType() != "")
++	// Programs ask decisions, not the user, so they aren't premium requests.
++	headers["X-Initiator"] = "agent"
++
++	if schemas.IsMicrosoftDecisionModel(schemas.ResolveCanonicalModel(ctx, request.Model)) {
++		return typesafe.HandleTypesafeDecisionRequest(
++			ctx,
++			p.client,
++			creds.BaseURL+providerUtils.GetPathFromContext(ctx, "/v1/systemone"),
++			request,
++			typesafe.ToTypesafeDecisionRequest,
++			headers,
++			p.networkConfig.ExtraHeaders,
++			p.GetProviderKey(),
++			parseCopilotError,
++			providerUtils.ShouldSendBackRawRequest(ctx, p.sendBackRawRequest),
++			providerUtils.ShouldSendBackRawResponse(ctx, p.sendBackRawResponse),
++			false,
++		)
++	}
++	response, bErr := openai.HandleOpenAIDecisionRequest(
++		ctx,
++		p.client,
++		creds.BaseURL+providerUtils.GetPathFromContext(ctx, "/v1/decisions"),
++		request,
++		headers,
++		p.networkConfig.ExtraHeaders,
++		p.GetProviderKey(),
++		providerUtils.ShouldSendBackRawRequest(ctx, p.sendBackRawRequest),
++		providerUtils.ShouldSendBackRawResponse(ctx, p.sendBackRawResponse),
++		p.logger,
++	)
++	return response, blockAuthFallbacks(bErr)
+ }
+ 
+ // OCR is not supported by GitHub Copilot.
+diff --git a/core/providers/githubcopilot/githubcopilot_test.go b/core/providers/githubcopilot/githubcopilot_test.go
+index d9e9ec1..94d26a0 100644
+--- a/core/providers/githubcopilot/githubcopilot_test.go
++++ b/core/providers/githubcopilot/githubcopilot_test.go
+@@ -482,6 +482,10 @@ func newFakeCopilotAPI(t *testing.T) *fakeCopilotAPI {
+ 				`{"id":"claude-sonnet-4.6","object":"model","vendor":"Anthropic","name":"Claude Sonnet 4.6","version":"claude-sonnet-4.6","model_picker_enabled":true,"capabilities":{"type":"chat","family":"claude-sonnet-4.6"},"supported_endpoints":["/chat/completions","/v1/messages"]},`+
+ 				`{"id":"text-embedding-3-small","object":"model","vendor":"Azure OpenAI","name":"Embedding V3 small","version":"text-embedding-3-small","model_picker_enabled":false,"capabilities":{"type":"embeddings","family":"text-embedding-3-small"}}`+
+ 				`]}`)
++		case r.URL.Path == "/v1/decisions":
++			_, _ = fmt.Fprint(w, `{"model":"gpt-6-luna","answers":[{"type":"predicate","name":"urgent","probability":0.9}],"usage":{"input_tokens":2,"output_tokens":0,"total_tokens":2}}`)
++		case r.URL.Path == "/v1/systemone":
++			_, _ = fmt.Fprint(w, `{"model":"microsoft-decision-1.1","answers":{"urgent":{"type":"noul","noul":0.9}},"usage":{"input_tokens":2,"output_tokens":1}}`)
+ 		case r.URL.Path == "/embeddings":
+ 			_, _ = fmt.Fprint(w, `{"object":"list","model":"text-embedding-3-small","data":[{"object":"embedding","index":0,"embedding":[0.1,0.2,0.3]}],"usage":{"prompt_tokens":2,"total_tokens":2}}`)
+ 		default:
+@@ -757,6 +761,51 @@ func TestEmbedding(t *testing.T) {
+ 	assert.Equal(t, []any{"hello"}, req.body["input"])
+ }
+ 
++func TestDecisionRouting(t *testing.T) {
++	requestFor := func(model string) *schemas.BifrostDecisionRequest {
++		return &schemas.BifrostDecisionRequest{
++			Provider: schemas.GithubCopilot,
++			Model:    model,
++			Input:    schemas.DecisionInput{Text: schemas.Ptr("Refund me today")},
++			Questions: []schemas.DecisionQuestion{{
++				Type: schemas.DecisionTypePredicate, Name: schemas.Ptr("urgent"), Instructions: schemas.NewDecisionText("Is it urgent?"),
++			}},
++		}
++	}
++	for model, path := range map[string]string{
++		"gpt-6-luna-decisions":   "/v1/decisions",
++		"microsoft-decision-1-1": "/v1/systemone",
++	} {
++		t.Run(model, func(t *testing.T) {
++			api := newFakeCopilotAPI(t)
++			provider, ctx, key := newRoutedProvider(t, api)
++
++			resp, bErr := provider.Decision(ctx, key, requestFor(model))
++
++			require.Nil(t, bErr)
++			require.Len(t, resp.Answers, 1)
++			assert.Equal(t, "urgent", *resp.Answers[0].Name)
++			assert.InDelta(t, 0.9, *resp.Answers[0].Probability, 0.001)
++			req := api.only(t)
++			assert.Equal(t, path, req.path)
++			assertEditorIdentity(t, req)
++			assert.Equal(t, "agent", req.headers.Get("X-Initiator"))
++			assert.Equal(t, model, req.body["model"])
++		})
++		t.Run(model+" blocks fallbacks on a revoked token", func(t *testing.T) {
++			api := newFakeCopilotAPI(t)
++			api.status = http.StatusUnauthorized
++			provider, ctx, key := newRoutedProvider(t, api)
++
++			_, bErr := provider.Decision(ctx, key, requestFor(model))
++
++			require.NotNil(t, bErr)
++			require.NotNil(t, bErr.AllowFallbacks)
++			assert.False(t, *bErr.AllowFallbacks)
++		})
++	}
++}
++
+ func TestResponsesRequestHasImageContent(t *testing.T) {
+ 	text := responsesRequestFor("gpt-5.5")
+ 	assert.False(t, responsesRequestHasImageContent(nil))
+diff --git a/core/providers/openai/decision.go b/core/providers/openai/decision.go
+index 62b61c8..9b3ebdd 100644
+--- a/core/providers/openai/decision.go
++++ b/core/providers/openai/decision.go
+@@ -338,9 +338,11 @@ func (q OpenAIDecisionQuestion) toBifrostDecisionQuestion(index int) (schemas.De
+ 	return converted, nil
+ }
+ 
+-// optionalDecisionText wraps an optional string as decision text, or nil.
++// optionalDecisionText wraps an optional string as decision text, or nil. An empty one
++// counts as none: OpenCode sends it for a choice without a description, and Microsoft's
++// decision models reject it.
+ func optionalDecisionText(text *string) *schemas.DecisionText {
+-	if text == nil {
++	if text == nil || *text == "" {
+ 		return nil
+ 	}
+ 	return schemas.NewDecisionText(*text)
+diff --git a/core/providers/openai/decision_test.go b/core/providers/openai/decision_test.go
+index 7ce6d38..90b60dd 100644
+--- a/core/providers/openai/decision_test.go
++++ b/core/providers/openai/decision_test.go
+@@ -386,7 +386,7 @@ func TestOpenAIDecisionRequestToBifrost(t *testing.T) {
+ 		"safety_identifier": "user-1",
+ 		"questions": [
+ 			{"type": "predicate", "name": "angry", "instructions": "Upset?"},
+-			{"type": "choice", "instructions": "Refund?", "choices": [{"value": true, "description": "yes"}, {"value": false}]},
++			{"type": "choice", "instructions": "Refund?", "choices": [{"value": true, "description": "yes"}, {"value": false, "description": ""}]},
+ 			{"type": "score", "instructions": "Rate", "levels": [{"label": "low"}, {"label": "high", "description": "today"}]}
+ 		]
+ 	}`), &request))
+diff --git a/core/providers/openai/modelmetadata_test.go b/core/providers/openai/modelmetadata_test.go
+index 6074184..0ff68d6 100644
+--- a/core/providers/openai/modelmetadata_test.go
++++ b/core/providers/openai/modelmetadata_test.go
+@@ -117,7 +117,9 @@ func TestCatalogMetadataShapes(t *testing.T) {
+ 		{"id":"claude-opus-5-5","display_name":"Claude Opus 5.5","context_window":1000000,
+ 		 "capabilities":{"effort":{"high":{"supported":true},"low":{"supported":true},"max":{"supported":true},"medium":{"supported":true},"xhigh":{"supported":false},"supported":true},
+ 		                 "image_input":{"supported":true},"pdf_input":{"supported":true}}},
+-		{"id":"plain","capabilities":"text"}
++		{"id":"plain","capabilities":"text"},
++		{"id":"gpt-6-luna-decisions","capabilities":{"type":"decisions","limits":{"max_context_window_tokens":1000000},"supports":{}}},
++		{"id":"jev-1.16","modalities":{"input":["text","image/png"],"output":["decision"]}}
+ 	]}`), &response))
+ 
+ 	copilot := response.Data[0].toBifrostModel("copilot/claude-opus-5.5")
+@@ -143,4 +145,9 @@ func TestCatalogMetadataShapes(t *testing.T) {
+ 	require.Nil(t, plain.ContextLength)
+ 	require.Nil(t, plain.Reasoning)
+ 	require.Nil(t, plain.Architecture)
++
++	copilotDecision := response.Data[4].toBifrostModel("copilot/gpt-6-luna-decisions")
++	require.Equal(t, []string{"decision"}, copilotDecision.Architecture.OutputModalities)
++	goDecision := response.Data[5].toBifrostModel("opencodego/jev-1.16")
++	require.Equal(t, []string{"decision"}, goDecision.Architecture.OutputModalities)
+ }
+diff --git a/core/providers/opencode/opencode.go b/core/providers/opencode/opencode.go
+index cf416dd..83b6831 100644
+--- a/core/providers/opencode/opencode.go
++++ b/core/providers/opencode/opencode.go
+@@ -277,9 +277,21 @@ func (p *opencodeProvider) Rerank(ctx *schemas.BifrostContext, key schemas.Key,
+ 	return nil, providerUtils.NewUnsupportedOperationError(schemas.RerankRequest, p.GetProviderKey())
+ }
+ 
+-// Decision is not supported by the opencode provider.
++// Decision performs a decision request to the Opencode API, which serves every decision
++// model it lists in OpenAI's shape. The gateway rejects a model that is not one.
+ func (p *opencodeProvider) Decision(ctx *schemas.BifrostContext, key schemas.Key, request *schemas.BifrostDecisionRequest) (*schemas.BifrostDecisionResponse, *schemas.BifrostError) {
+-	return nil, providerUtils.NewUnsupportedOperationError(schemas.DecisionRequest, p.GetProviderKey())
++	return openai.HandleOpenAIDecisionRequest(
++		ctx,
++		p.client,
++		p.networkConfig.BaseURL+providerUtils.GetPathFromContext(ctx, "/v1/decisions"),
++		request,
++		p.inferenceAuthHeaders(ctx, key),
++		p.networkConfig.ExtraHeaders,
++		p.GetProviderKey(),
++		providerUtils.ShouldSendBackRawRequest(ctx, p.sendBackRawRequest),
++		providerUtils.ShouldSendBackRawResponse(ctx, p.sendBackRawResponse),
++		p.logger,
++	)
+ }
+ 
+ // OCR is not supported by Opencode.
+diff --git a/core/providers/opencode/opencode_test.go b/core/providers/opencode/opencode_test.go
+index bbd9d02..54eec90 100644
+--- a/core/providers/opencode/opencode_test.go
++++ b/core/providers/opencode/opencode_test.go
+@@ -1025,6 +1025,40 @@ func TestOpencodeSessionHeaderNotOnListModels(t *testing.T) {
+ 	}
+ }
+ 
++func TestOpencodeDecision(t *testing.T) {
++	var path, authorization string
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		path, authorization = r.URL.Path, r.Header.Get("Authorization")
++		w.Header().Set("Content-Type", "application/json")
++		_, _ = fmt.Fprint(w, `{"model":"jev-1.16","answers":[{"type":"predicate","name":"urgent","probability":0.9}]}`)
++	}))
++	defer server.Close()
++	provider, err := NewOpencodeGoProvider(&schemas.ProviderConfig{NetworkConfig: schemas.NetworkConfig{BaseURL: server.URL}}, nil)
++	if err != nil {
++		t.Fatalf("new provider: %v", err)
++	}
++	ctx, cancel := schemas.NewBifrostContextWithTimeout(context.Background(), 10*time.Second)
++	defer cancel()
++
++	response, bifrostErr := provider.Decision(ctx, schemas.Key{Value: *schemas.NewSecretVar("k")}, &schemas.BifrostDecisionRequest{
++		Provider: schemas.OpencodeGo,
++		Model:    "jev-1.16",
++		Input:    schemas.DecisionInput{Text: schemas.Ptr("Refund me today")},
++		Questions: []schemas.DecisionQuestion{{
++			Type: schemas.DecisionTypePredicate, Name: schemas.Ptr("urgent"), Instructions: schemas.NewDecisionText("Is it urgent?"),
++		}},
++	})
++	if bifrostErr != nil {
++		t.Fatalf("Decision: %v", bifrostErr.Error.Message)
++	}
++	if len(response.Answers) != 1 || *response.Answers[0].Probability != 0.9 {
++		t.Fatalf("answers = %#v", response.Answers)
++	}
++	if path != "/v1/decisions" || authorization != "Bearer k" {
++		t.Fatalf("path = %q, authorization = %q", path, authorization)
++	}
++}
++
+ // TestOpencodeSessionHeaderNeverLeaksToOtherProviders pins that the shared
+ // OpenAI-compatible handlers (used by 9+ providers) do not emit the header:
+ // only the OpenCode provider attaches it.
+diff --git a/core/providers/utils/modelmetadata.go b/core/providers/utils/modelmetadata.go
+index cb82f27..4d74965 100644
+--- a/core/providers/utils/modelmetadata.go
++++ b/core/providers/utils/modelmetadata.go
+@@ -51,6 +51,7 @@ type catalogSupported struct {
+ }
+ 
+ type catalogCapabilities struct {
++	Type   string `json:"type"` // GitHub Copilot: "chat", "decisions", ...
+ 	Limits *struct {
+ 		MaxContextWindowTokens *int `json:"max_context_window_tokens"`
+ 		MaxOutputTokens        *int `json:"max_output_tokens"`
+@@ -121,6 +122,10 @@ func ApplyCatalogMetadata(entry *schemas.Model, limitRaw, capabilitiesRaw, modal
+ 		inputs, outputs = modalityFamilies(modalities.Input), modalityFamilies(modalities.Output)
+ 	}
+ 	if caps := DecodeOptional[catalogCapabilities](capabilitiesRaw); caps != nil {
++		// OpenCode Go already lists its decision models with this output modality.
++		if caps.Type == "decisions" {
++			inputs, outputs = []string{"text"}, []string{"decision"}
++		}
+ 		if len(inputs) == 0 {
+ 			if (caps.Supports != nil && caps.Supports.Vision) || (caps.ImageInput != nil && caps.ImageInput.Supported) {
+ 				inputs = append(inputs, "image")

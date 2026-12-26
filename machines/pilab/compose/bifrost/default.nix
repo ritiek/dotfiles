@@ -173,10 +173,11 @@ let
         custom_provider_config = {
           base_provider_type = "openai";
           display_name = "OpenCode Free";
-          allowed_requests = chatOnly;
+          allowed_requests = chatOnly // { decisions = true; };
           request_path_overrides = {
             chat_completion = "/opencode/chat/completions";
             chat_completion_stream = "/opencode/chat/completions";
+            decisions = "/opencode/decisions";
           };
         };
         network_config = {
