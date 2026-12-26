@@ -80,7 +80,7 @@ in
       # "--entrypoint=[\"web-entrypoint.sh\"]"
       "--entrypoint=web-entrypoint.sh"
       "--health-cmd=wget -qO - http://127.0.0.1:3000/api/v1/health | grep -q '\"status\"\\s*:\\s*\"ok\"'"
-      "--health-interval=10s"
+      "--health-interval=60s"
       "--health-retries=30"
       "--health-start-period=30s"
       "--health-timeout=10s"
@@ -128,7 +128,7 @@ in
     autoStart = false;
     extraOptions = [
       "--health-cmd=pg_isready -U postgres -d dawarich_development"
-      "--health-interval=10s"
+      "--health-interval=60s"
       "--health-retries=5"
       "--health-start-period=30s"
       "--health-timeout=10s"
@@ -165,7 +165,7 @@ in
     autoStart = false;
     extraOptions = [
       "--health-cmd=redis-cli incr ping"
-      "--health-interval=10s"
+      "--health-interval=60s"
       "--health-retries=5"
       "--health-start-period=30s"
       "--health-timeout=10s"

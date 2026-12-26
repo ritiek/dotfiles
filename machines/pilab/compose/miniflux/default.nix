@@ -34,7 +34,7 @@ in
     autoStart = false;
     extraOptions = [
       "--health-cmd=pg_isready -U miniflux"
-      "--health-interval=10s"
+      "--health-interval=60s"
       "--health-start-period=30s"
       "--network-alias=db"
       "--network=miniflux_default"

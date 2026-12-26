@@ -48,6 +48,7 @@ in lib.mkMerge [
     autoStart = false;
     extraOptions = [
       "--add-host=host.docker.internal:host-gateway"
+      "--health-interval=60s"
       "--network-alias=homepage"
       "--network=homepage_default"
     ];
