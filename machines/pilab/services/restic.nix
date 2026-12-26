@@ -225,6 +225,12 @@ in
         exit 1 # Exit with a non-zero status to prevent the backup
       fi
 
+      # Before the snapshot: each one makes btrfs write several GB of metadata.
+      if [ ! -e "${config.fileSystems.restic-backup.device}" ]; then
+        echo "Error: the ${config.fileSystems.restic-backup.label} drive is not connected. Skipping backup." >&2
+        exit 2
+      fi
+
       # Remove any stale locks.
       ${pkgs.restic}/bin/restic unlock || true
 
