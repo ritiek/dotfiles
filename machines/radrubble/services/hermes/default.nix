@@ -158,8 +158,8 @@ in
   sops.secrets."bt_speaker.mac_address" = { owner = "ritiek"; };
 
   # The speaker doesn't reconnect by itself: it only remembers one host (a
-  # phone takes its link key) and is often off at boot. So keep dialling until
-  # it answers, and trust it once seen so BlueZ reconnects it later too.
+  # phone takes its link key) and is often switched off. So keep dialling
+  # whenever it's not connected.
   # (The sleep comes first so wireplumber has registered its A2DP endpoints.)
   systemd.user.services.bt-speaker-connect = {
     wantedBy = [ "default.target" ];
@@ -172,9 +172,9 @@ in
         sleep 30
         # Connecting an already-connected speaker errors out, so check first.
         # Output names the MAC, which is kept in sops; keep it out of the journal.
-        $btctl info "$mac" 2>/dev/null | grep -q 'Connected: yes' && exit 0
-        $btctl trust "$mac" >/dev/null 2>&1
-        timeout 30 $btctl connect "$mac" >/dev/null 2>&1 && exit 0
+        $btctl info "$mac" 2>/dev/null | grep -q 'Connected: yes' && continue
+        $btctl trust "$mac" >/dev/null 2>&1 || true
+        timeout 30 $btctl connect "$mac" >/dev/null 2>&1 || true
       done
     '';
   };
