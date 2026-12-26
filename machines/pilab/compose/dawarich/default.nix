@@ -195,7 +195,7 @@ in
     environment = {
       "APPLICATION_HOSTS" = "localhost";
       "APPLICATION_PROTOCOL" = "http";
-      "BACKGROUND_PROCESSING_CONCURRENCY" = "10";
+      "BACKGROUND_PROCESSING_CONCURRENCY" = "3";
       "DATABASE_HOST" = "dawarich_db";
       "DATABASE_NAME" = "dawarich_development";
       "DISTANCE_UNIT" = "km";
