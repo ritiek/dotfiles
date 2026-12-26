@@ -85,6 +85,24 @@ let
     hash = "sha256-C4iPchmp1pFVe7eCRJZoatRPHe08yp5T09DsAAjJbPk=";
   };
 
+  # OpenCode Browse: drives the running Zen through its extension (modules/home/zen-browser.nix,
+  # bump both together). Pair once per machine with `browse firefox --webext --no-open`.
+  hasZen = config.programs.zen-browser.enable or false;
+  browse = let
+    version = "0.5.2";
+    # The musl builds are static, so they run on NixOS unpatched.
+    dist = {
+      x86_64-linux = { arch = "x64"; hash = "sha256-Tq7tXoZ5tnTNYG6S72cNOt8T16QaXUgrQpEQ4KYhdgg="; };
+      aarch64-linux = { arch = "arm64"; hash = "sha256-g3A3ynrH2oXxSW8OMIQ+8ySoYuH1rsegymMfZQAnsp0="; };
+    }.${pkgs.stdenv.hostPlatform.system};
+    src = pkgs.fetchzip {
+      url = "https://registry.npmjs.org/@opencode/browse-linux-${dist.arch}-musl/-/browse-linux-${dist.arch}-musl-${version}.tgz";
+      inherit (dist) hash;
+    };
+  in pkgs.runCommand "opencode-browse-${version}" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
+    makeWrapper ${src}/bin/browse $out/bin/browse --set OPENCODE_BROWSER_AUTO_UPDATE off
+  '';
+
   # opencode-models-discovery, patched to register decision models as such (it lists every
   # model as chat, which the classify tool can't use) and to take its settings from the plugin
   # options: OpenCode sends unknown provider options along with a decision, which OpenAI rejects.
@@ -174,7 +192,7 @@ in
   ] ++ lib.optionals isWayland [
     # Provides paplay for notification sounds.
     pkgs.pulseaudio
-  ];
+  ] ++ lib.optional hasZen browse;
   programs.chromium = playwright.chromiumProgram;
   programs.opencode = {
     enable = true;
@@ -494,6 +512,10 @@ in
         # legacy `mcp.<name>` entry rejects. A legacy number also caps execution.
         servers = {
           inherit (playwright.mcp) playwright;
+          browse = lib.mkIf hasZen {
+            type = "local";
+            command = [ "${browse}/bin/browse" "mcp" ];
+          };
           # Machines with a Bifrost key get these (and context7, nixos, paperless,
           # open-design, github, homeassistant, indmoney) from Bifrost's MCP gateway
           # on pilab, as `<server>-<tool>` (`_` for `-` in server names):

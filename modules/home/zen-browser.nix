@@ -49,6 +49,11 @@
         #   installation_mode = "blocked";
         #   blocked_install_message = "This breaks NixOS' purity!";
         # };
+
+        # Pinned to the toolbar. Only sets where a button first appears, moving it by hand sticks.
+        "{446900e4-71c2-419f-a6a7-df9c091e268b}".default_area = "navbar"; # Bitwarden
+        "ff2mpv@yossarian.net".default_area = "navbar";
+        "browse@anoma.ly".default_area = "navbar";
       };
 
       FirefoxHome = {
@@ -196,6 +201,16 @@
           addonId = "readeck@readeck.com";
           url = "https://addons.mozilla.org/firefox/downloads/file/4751337/readeck-2.6.3.xpi";
           sha256 = "sha256-1fmxolhWEzBI/wqW99K1q+C+s86JCmGuGmT4qysPrK8=";
+          meta = {};
+        })
+
+        # Bump together with the CLI in modules/home/opencode.
+        (buildFirefoxXpiAddon {
+          pname = "opencode-browse";
+          version = "0.5.2";
+          addonId = "browse@anoma.ly";
+          url = "https://addons.mozilla.org/firefox/downloads/file/5457891/opencode_browse-0.5.2.xpi";
+          sha256 = "sha256-1BNuG10EdtHc8vPuhmlkF5NJI3yH6uKQ/akp6rrzsCg=";
           meta = {};
         })
       ];
