@@ -16,7 +16,7 @@
       sort-key z
       linux /EFI/tomacos/kernel.efi
       initrd /EFI/tomacos/initrd.efi
-      options ${toString config.boot.kernelParams} rd.systemd.unit=tomacos.target rd.systemd.show_status=false
+      options ${toString config.boot.kernelParams} rd.systemd.unit=tomacos.target rd.systemd.show_status=false rd.luks=no
     '';
   };
 

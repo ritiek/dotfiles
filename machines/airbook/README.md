@@ -18,13 +18,31 @@ $ sudo dd if=result/airbook.raw of=/dev/disk/by-id/<ssd> bs=4M conv=fsync status
 
 Run `blkdiscard` on the SSD first: without it this one drops to 1-2 MB/s.
 
-The image has no free space, so before mounting it grow partition 2 with `sfdisk`. Then mount
-the `airbook` partition and:
+The image has no free space and its root isn't encrypted, but the system in it expects LUKS. So grow
+partition 2 with `sfdisk`, then write the root again inside a LUKS container:
+
+```sh
+$ P=/dev/disk/by-partlabel/airbook
+$ sudo cryptsetup luksFormat --type luks2 $P
+$ sudo cryptsetup open --allow-discards $P airbook
+$ sudo dd if=$(sudo losetup -rfP --show result/airbook.raw)p2 of=/dev/mapper/airbook bs=4M conv=fsync status=progress
+```
+
+Don't give the container the label `airbook`, the btrfs inside already has it. Then mount
+`/dev/mapper/airbook` and:
 
 - run `btrfs filesystem resize max <mountpoint>`;
 - put the host keys in `/etc/ssh/ssh_host_ed25519_key` and `/etc/ssh/ssh_host_mldsa44_ed25519_key`
   (mode 600). The second is the sops identity: without it there is no login password, Wi-Fi or Tailscale;
 - put a checkout of this repo in `/etc/nixos`.
+
+Once it boots with the passphrase, add the YubiKey (PIN and touch):
+
+```sh
+$ sudo systemd-cryptenroll --fido2-device=auto /dev/disk/by-partlabel/airbook
+```
+
+At boot, enter the PIN and touch the key. Without a YubiKey it asks for the passphrase after 10 seconds.
 
 ## Boot stub
 

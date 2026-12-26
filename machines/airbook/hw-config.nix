@@ -32,12 +32,12 @@ in
   systemd.services.emergency.environment.SYSTEMD_SULOGIN_FORCE = "1";
 
   # The SSD first shows up at USB 2 speed, then drops off and returns as a new USB 3 device
-  # a few seconds later. Mounting / before that leaves it on a disk that no longer exists.
+  # a few seconds later. Unlocking / before that leaves it on a disk that no longer exists.
   boot.initrd.systemd.services.wait-usb3 = {
     description = "Wait for the SSD to reconnect at USB 3 speed";
-    wantedBy = [ "sysroot.mount" ];
-    before = [ "sysroot.mount" ];
-    after = [ "dev-disk-by\\x2dlabel-airbook.device" ];
+    wantedBy = [ "systemd-cryptsetup@airbook.service" ];
+    before = [ "systemd-cryptsetup@airbook.service" ];
+    after = [ "dev-disk-by\\x2dpartlabel-airbook.device" ];
     unitConfig.DefaultDependencies = false;
     serviceConfig = {
       Type = "oneshot";
@@ -45,12 +45,16 @@ in
     };
     script = ''
       for i in $(seq 1 100); do
-        dev=$(readlink -f /dev/disk/by-label/airbook || true)
+        dev=$(readlink -f /dev/disk/by-partlabel/airbook || true)
         if [ -b "$dev" ]; then
-          p=$(readlink -f "/sys/class/block/$(basename "$dev")" || true)
+          sys=$(readlink -f "/sys/class/block/$(basename "$dev")" || true)
+          p=$sys
           while [ "''${p#/sys/}" != "$p" ] && [ ! -e "$p/speed" ]; do p=$(dirname "$p"); done
           speed=$(cat "$p/speed" 2>/dev/null || echo 0)
-          [ "''${speed%.*}" -ge 5000 ] && exit 0
+          # The unlock fails if systemd hasn't noticed the new device yet.
+          [ "''${speed%.*}" -ge 5000 ] &&
+            [ "$(systemctl show -P SysFSPath 'dev-disk-by\x2dpartlabel-airbook.device')" = "$sys" ] &&
+            exit 0
         fi
         sleep 0.2
       done
@@ -80,8 +84,15 @@ in
     '';
   };
 
+  # Unlocked by the YubiKey (PIN and touch) or, without one, the passphrase.
+  boot.initrd.luks.devices.airbook = {
+    device = "/dev/disk/by-partlabel/airbook";
+    allowDiscards = true; # this SSD crawls without TRIM
+    crypttabExtraOpts = [ "fido2-device=auto" "token-timeout=10s" ];
+  };
+
   fileSystems."/" = {
-    device = "/dev/disk/by-label/airbook";
+    device = "/dev/mapper/airbook";
     fsType = "btrfs";
     options = [ "noatime" "compress-force=zstd:3" ];
     autoResize = true;
