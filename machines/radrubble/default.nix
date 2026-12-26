@@ -199,6 +199,31 @@
         "server.address" = [ "unix:native" "tcp:4713" ];
         "pulse.allow-module-loading" = false;
       };
+      # Android phone, sending with the Roc Droid app. (Pairing it over Bluetooth
+      # fails in the AIC8800 chip.) Plays silence while nothing is sent.
+      extraConfig.pipewire."50-phone"."context.modules" = [
+        {
+          name = "libpipewire-module-roc-source";
+          flags = [ "ifexists" "nofail" ];
+          args = {
+            "local.ip" = "0.0.0.0";
+            "local.source.port" = 10001;
+            "local.repair.port" = 10002;
+            "local.control.port" = 10003;
+            "fec.code" = "rs8m";
+            "sess.latency.msec" = 200;
+            "source.props" = {
+              "node.name" = "phone";
+              "node.description" = "Phone (Roc Droid)";
+              "application.name" = "phone"; # key its volume is remembered by
+              "media.class" = "Stream/Output/Audio";
+              # Android sends at full level whatever its volume is, and the
+              # speaker is at 100%. Linear, so this is 20%.
+              "state.default-volume" = 0.008;
+            };
+          };
+        }
+      ];
       wireplumber = {
         enable = true;
         configPackages = [
@@ -224,7 +249,10 @@
 
   systemd.user.services.wireplumber.wantedBy = [ "default.target" ];
   systemd.user.services.pipewire-pulse.wantedBy = [ "default.target" ];
-  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 4713 ];
+  networking.firewall.interfaces.tailscale0 = {
+    allowedTCPPorts = [ 4713 ];
+    allowedUDPPorts = [ 10001 10002 10003 ];
+  };
 
   # Keep audio and the tailnet link carrying it in RAM: swapped out, tailscaled
   # froze for up to a second and the speaker dropped out. A reservation only
