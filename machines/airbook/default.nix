@@ -20,6 +20,7 @@
     ./../../modules/net-tuning.nix
     ./../../modules/netbird.nix
     ./../../modules/3proxy.nix
+    ./../../modules/bifrost-failover.nix
   ];
 
   sops.secrets.ritiek_password_hash.neededForUsers = true;

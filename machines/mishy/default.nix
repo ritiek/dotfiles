@@ -23,6 +23,7 @@
     ./../../modules/net-tuning.nix
     ./../../modules/netbird.nix
     ./../../modules/3proxy.nix
+    ./../../modules/bifrost-failover.nix
     # ./../../modules/mullvad.nix
     # inputs.shabitica-nix.nixosModules."x86_64-linux".default
   ];

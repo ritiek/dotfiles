@@ -20,11 +20,11 @@ let
   hasFreeKey = lib.strings.hasInfix "opencode_free.key:" secretsContent;
   # Bifrost virtual key for the gateway on pilab (machines/pilab/compose/bifrost).
   hasBifrostKey = lib.strings.hasInfix "bifrost_vk.key:" secretsContent;
-  # The laptops go through the public clawsiecats vhost (machines/clawsiecats/services)
-  # rather than the tailnet address, which is the only route when off-tailnet.
+  # The laptops go through a local proxy (modules/bifrost-failover.nix) that falls back
+  # to the public clawsiecats vhost when off-tailnet.
   bifrostURL =
     if builtins.elem hostName [ "mishy" "airbook" ]
-    then "https://bifrost.clawsiecats.omg.lol"
+    then "http://127.0.0.1:3639"
     else "http://pilab.lion-zebra.ts.net:3639";
 
   searxDomain = "clawsiecats.omg.lol";
