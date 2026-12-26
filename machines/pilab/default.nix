@@ -499,10 +499,10 @@
   # single pages. On 800 real swapped pages from this box (ratio, compress
   # speed; decompress is the same for every zstd level):
   #   lz4 2.70x 497MB/s | zstd1 3.76x 216MB/s | zstd3 3.82x 162MB/s | zstd6 3.96x 55MB/s
-  # Level 6 spent 45% of all CPU compressing; level 1 needs ~5% more RAM for a
-  # quarter of that. Dictionaries and higher levels gained 4% at most.
+  # Level 6 spent 45% of all CPU compressing; level 3 needs ~4% more RAM for a
+  # third of that. Dictionaries and higher levels gained 4% at most.
   systemd.services."systemd-zram-setup@".serviceConfig.ExecStartPre =
-    "${pkgs.runtimeShell} -c 'echo algo=zstd level=1 > /sys/block/zram0/algorithm_params'";
+    "${pkgs.runtimeShell} -c 'echo algo=zstd level=3 > /sys/block/zram0/algorithm_params'";
 
   # zram refaults are a zstd decompress from RAM; file-cache refaults are an
   # NVMe read behind LUKS. Reclaim was still evicting file pages over anon
