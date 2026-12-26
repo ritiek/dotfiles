@@ -869,6 +869,10 @@ ${if noctalia then ''
     // Brightness (the ScreenPad backlight isn't tied to an output Noctalia knows, so use brightnessctl)
     XF86MonBrightnessUp { spawn "noctalia" "msg" "brightness-up" "eDP-1" "5"; }
     XF86MonBrightnessDown { spawn "noctalia" "msg" "brightness-down" "eDP-1" "5"; }
+
+    // Record the screen with Hex's pen on, press again to stop (F4, which is Search without Fn on the MacBook).
+    ${if hostName == "airbook" then "XF86Search" else "F4"} repeat=false { spawn-sh "if hex annotate status --json | jq -e '.state == \"idle\"' >/dev/null; then hex annotate draw; else hex annotate stop; fi"; }
+
 ${if hostName == "airbook" then ''
     Shift+XF86MonBrightnessUp { spawn "noctalia" "msg" "keyboard-backlight-up"; }
     Shift+XF86MonBrightnessDown { spawn "noctalia" "msg" "keyboard-backlight-down"; }
