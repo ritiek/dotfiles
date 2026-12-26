@@ -225,8 +225,8 @@
     };
 
     mangohud = {
+      # Not enableSessionWide, see mishy. Run a game with `mangohud <game>` for the overlay.
       enable = true;
-      enableSessionWide = true;
       settings = {
         full = true;
         cpu_load_change = true;

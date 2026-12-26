@@ -496,6 +496,7 @@
     # };
     steam = {
       enable = true;
+      package = pkgs.steam.override { extraEnv.MANGOHUD = true; };
       # gamescopeSession.enable = true;
     };
     gamemode = {

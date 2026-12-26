@@ -318,8 +318,9 @@
     };
 
     mangohud = {
+      # Not enableSessionWide: it attaches to every Vulkan app (browsers, hex) and polls
+      # the GPU nonstop. Lutris and Steam enable it for their games.
       enable = true;
-      enableSessionWide = true;
       settings = {
         full = true;
         cpu_load_change = true;
