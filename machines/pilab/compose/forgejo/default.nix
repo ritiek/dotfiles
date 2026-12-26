@@ -3,6 +3,23 @@
 
 let
   webUIPort = 3033;
+  # The image's Forgejo is built with Go 1.26, where x/crypto leaves out
+  # ssh-mldsa44-ed25519. Nixpkgs' Go 1.27 build keeps it, so the built-in SSH
+  # server can use ML-DSA host and user keys.
+  forgejoPq =
+    (pkgs.callPackage
+      (import (pkgs.path + "/pkgs/by-name/fo/forgejo/generic.nix") {
+        lts = false;
+        version = "17.0.5";
+        hash = "sha256-tl0CDBu7p/Ndjc7LrG38OTzF9ZZL/vLapU+MQNmC8o0=";
+        npmDepsHash = "sha256-DpKuQ+jVijX0BdldFjkS+8nseJ5DXR4xw+PHGBwHKLQ=";
+        vendorHash = "sha256-ijZs27g3zv1ND1dcxhEzAZSoZWcOP0OTI7lvqhRNrwA=";
+      })
+      { })
+    .overrideAttrs (old: {
+      doCheck = false;
+      patches = pkgs.lib.filter (p: (p.name or "") != "go_1_27.patch") old.patches;
+    });
 in
 {
   sops.secrets."compose/forgejo.env" = {
@@ -29,19 +46,25 @@ in
     ];
     # Forgejo 17 defaults to "session", which collides with Flask apps on the same host.
     environment.FORGEJO__session__COOKIE_NAME = "i_like_gitea";
-    # Clone URLs shown in the UI; SSH_PORT is the published host port (container listens on 22).
+    # Clone URLs shown in the UI; SSH_PORT is the published host port (the
+    # built-in SSH server listens on 2222 inside the container).
     environment.FORGEJO__server__ROOT_URL = "http://pilab.lion-zebra.ts.net:${toString webUIPort}/";
     environment.FORGEJO__server__DOMAIN = "pilab.lion-zebra.ts.net";
     environment.FORGEJO__server__SSH_DOMAIN = "pilab.lion-zebra.ts.net";
     environment.FORGEJO__server__SSH_PORT = "3022";
+    environment.FORGEJO__server__START_SSH_SERVER = "true";
+    environment.FORGEJO__server__SSH_LISTEN_PORT = "2222";
+    # Keep the old host keys beside the new ML-DSA one for older clients.
+    environment.FORGEJO__server__SSH_SERVER_HOST_KEYS = "/data/gitea/ssh/forgejo_host_mldsa44_ed25519_key,/data/gitea/ssh/forgejo_host_ed25519_key,/data/gitea/ssh/forgejo_host_rsa_key";
     volumes = [
       "/etc/localtime:/etc/localtime:ro"
       "/etc/timezone:/etc/timezone:ro"
       "${homelabMediaPath}/services/forgejo/server:/data:rw"
+      "${forgejoPq}/bin/forgejo:/app/gitea/gitea:ro"
     ];
     ports = [
       "${toString webUIPort}:3033/tcp"
-      "3022:22/tcp"
+      "3022:2222/tcp"
     ];
     dependsOn = [
       "forgejo-db"
@@ -53,6 +76,7 @@ in
       "--dns=${lib.head (lib.splitString "/" config.virtualisation.docker.daemon.settings.bip)}"
       "--network-alias=server"
       "--network=forgejo_forgejo"
+      "--volume=/nix/store:/nix/store:ro"
     ];
     labels = {
       "homepage.description" = "Git in a forge";

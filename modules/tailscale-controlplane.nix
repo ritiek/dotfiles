@@ -33,7 +33,13 @@ in
     knownHosts = lib.genAttrs pqHosts (host: {
       hostNames = hostNames host;
       publicKeyFile = hostKeyFile host;
-    });
+    }) // {
+      # Forgejo's built-in SSH server on pilab (port 3022), not pilab's system sshd.
+      forgejo = {
+        hostNames = [ "[pilab.lion-zebra.ts.net]:3022" ];
+        publicKeyFile = ./../machines/pilab/forgejo_ssh_host_mldsa44_ed25519_key.pub;
+      };
+    };
     # Required, not just preferred: otherwise a forged ed25519 host key still gets through.
     # OpenSSH before 10.6 doesn't know the name and would refuse to run at all.
     extraConfig = lib.mkIf (lib.versionAtLeast config.programs.ssh.package.version "10.6") ''
