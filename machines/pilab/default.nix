@@ -93,6 +93,7 @@
     ./compose/ryot
     ./compose/grampsweb.nix
     ./compose/readeck.nix
+    ./compose/convertx
     ./compose/open-design
     # ./compose/kopia
   ];

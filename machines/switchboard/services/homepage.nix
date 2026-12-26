@@ -201,6 +201,13 @@
             };
           }
           {
+            "ConvertX" = {
+              icon = "convertx";
+              href = "http://pilab.lion-zebra.ts.net:3040";
+              description = "File Converter";
+            };
+          }
+          {
             "Manyfold" = {
               icon = "manyfold";
               href = "http://pilab.lion-zebra.ts.net:3214";
