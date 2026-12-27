@@ -1,9 +1,16 @@
-{ pkgs, inputs, config, ... }:
+{ pkgs, inputs, config, lib, ... }:
 {
   # Shared with the opencode photocraft MCP bridge (see modules/home/opencode).
   sops.secrets."photocraft.token" = {};
   # PS4 Remote Play registration, see mishy.
   sops.secrets."chiaki/Chiaki.conf" = {};
+  # OpenCode MCP credentials copied from the Mac backup.
+  sops.secrets."slack_mcp.client_secret" = {};
+  sops.secrets."posthog_mcp.authorization" = {};
+  sops.secrets."phoenix_mcp.api_key" = {};
+  sops.secrets."phoenix_mcp.client_headers" = {};
+  sops.secrets."phoenix_mcp.url" = {};
+  sops.secrets."metabase_mcp.url" = {};
   home.sessionVariables = {
     PHOTOCRAFT_CONTROL_PORT = "9812";
     PHOTOCRAFT_CONTROL_TOKEN_FILE = config.sops.secrets."photocraft.token".path;
@@ -202,6 +209,84 @@
     imv.enable = true;
     timidity.enable = true;
     gradle.enable = true;
+
+    # MCP servers from the Mac backup. Remote names and URLs match its saved
+    # OAuth logins; those are imported into OpenCode's credential table.
+    opencode.settings.mcp.servers = {
+      slack = {
+        type = "remote";
+        url = "https://mcp.slack.com/mcp";
+        oauth = {
+          client_id = "4920049546597.12384462503109";
+          client_secret = "{file:${config.sops.secrets."slack_mcp.client_secret".path}}";
+          scope = "search:read.public search:read.private search:read.mpim search:read.im search:read.files search:read.users files:read chat:write channels:history groups:history mpim:history im:history channels:read groups:read im:read mpim:read users:read users:read.email reactions:read reactions:write canvases:read canvases:write";
+          redirect_uri = "http://127.0.0.1:19876/mcp/oauth/callback";
+        };
+      };
+      signoz = {
+        type = "remote";
+        url = "https://mcp.us.signoz.cloud/mcp";
+      };
+      posthog = {
+        type = "remote";
+        url = "https://mcp.posthog.com/mcp";
+      };
+      posthog-local = {
+        type = "remote";
+        url = "https://mcp.posthog.com/mcp";
+        oauth = false;
+        headers.Authorization = "{file:${config.sops.secrets."posthog_mcp.authorization".path}}";
+      };
+      sentry = {
+        type = "remote";
+        url = "https://mcp.sentry.dev/mcp";
+      };
+      jira = {
+        type = "remote";
+        url = "https://mcp.atlassian.com/v1/mcp";
+      };
+      notion = {
+        type = "remote";
+        url = "https://mcp.notion.com/mcp";
+      };
+      metabase = {
+        type = "remote";
+        url = "{file:${config.sops.secrets."metabase_mcp.url".path}}";
+      };
+      phoenix = {
+        type = "local";
+        command = [
+          "${pkgs.nodejs_24}/bin/node"
+          "${pkgs.nodejs_24}/bin/npx"
+          "-y"
+          "@arizeai/phoenix-mcp@4.3.13"
+          "--baseUrl"
+          "{file:${config.sops.secrets."phoenix_mcp.url".path}}"
+          "--apiKey"
+          "{file:${config.sops.secrets."phoenix_mcp.api_key".path}}"
+        ];
+        environment = {
+          PATH = lib.makeBinPath [ pkgs.nodejs_24 pkgs.bash ];
+          PHOENIX_CLIENT_HEADERS = "{file:${config.sops.secrets."phoenix_mcp.client_headers".path}}";
+        };
+      };
+      google-sheets = {
+        type = "local";
+        command = [
+          "${pkgs.uv}/bin/uvx"
+          "--with"
+          "mcp<2"
+          "mcp-google-sheets"
+        ];
+        environment = {
+          PATH = lib.makeBinPath [ pkgs.uv pkgs.git pkgs.coreutils pkgs.python3 ];
+          UV_PYTHON = "${pkgs.python3}/bin/python3";
+          UV_PYTHON_DOWNLOADS = "never";
+          CREDENTIALS_PATH = "${config.home.homeDirectory}/.config/opencode/mcp-google-sheets/credentials.json";
+          TOKEN_PATH = "${config.home.homeDirectory}/.config/opencode/mcp-google-sheets/token.json";
+        };
+      };
+    };
 
     thunderbird = {
       enable = true;
