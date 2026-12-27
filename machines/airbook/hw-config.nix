@@ -90,6 +90,11 @@ in
     allowDiscards = true; # this SSD crawls without TRIM
     crypttabExtraOpts = [ "fido2-device=auto" "token-timeout=10s" ];
   };
+  # libcryptsetup's own token support asks for the YubiKey's PIN even when none is plugged in.
+  boot.initrd.systemd.services."systemd-cryptsetup@airbook" = {
+    overrideStrategy = "asDropin";
+    environment.SYSTEMD_CRYPTSETUP_USE_TOKEN_MODULE = "0";
+  };
 
   fileSystems."/" = {
     device = "/dev/mapper/airbook";
