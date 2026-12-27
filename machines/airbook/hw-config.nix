@@ -25,7 +25,10 @@ in
   nixpkgs.hostPlatform = "aarch64-linux";
   hardware.asahi.enable = true;
 
-  # The USB SSD's driver; the Asahi module only lists usb-storage.
+  # u: no UAS for the SSD, the main suspect for it hanging under heavy I/O.
+  # p: if it doesn't say whether it has a write cache, assume so, or flushes get skipped.
+  boot.kernelParams = [ "usb-storage.quirks=2109:0716:up" ];
+  # The USB SSD's driver without the quirk above; the Asahi module only lists usb-storage.
   boot.initrd.availableKernelModules = [ "uas" ];
   # The root account has no password, so a failed boot would otherwise be a dead end.
   boot.initrd.systemd.emergencyAccess = true;
@@ -52,9 +55,15 @@ in
           while [ "''${p#/sys/}" != "$p" ] && [ ! -e "$p/speed" ]; do p=$(dirname "$p"); done
           speed=$(cat "$p/speed" 2>/dev/null || echo 0)
           # The unlock fails if systemd hasn't noticed the new device yet.
-          [ "''${speed%.*}" -ge 5000 ] &&
-            [ "$(systemctl show -P SysFSPath 'dev-disk-by\x2dlabel-AIRBOOK.device')" = "$sys" ] &&
+          if [ "''${speed%.*}" -ge 5000 ] &&
+            [ "$(systemctl show -P SysFSPath 'dev-disk-by\x2dlabel-AIRBOOK.device')" = "$sys" ]; then
+            # Without UAS the kernel doesn't ask the SSD about these, so it would get no TRIM
+            # and count as a hard disk. Has to happen before the unlock, which copies both.
+            disk=$(dirname "$sys")
+            echo unmap > "$disk"/device/scsi_disk/*/provisioning_mode
+            echo 0 > "$disk/queue/rotational"
             exit 0
+          fi
         fi
         sleep 0.2
       done
