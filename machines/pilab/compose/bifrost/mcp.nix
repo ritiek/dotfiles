@@ -4,7 +4,7 @@
 # commandDir) from these wrappers; Bifrost hands its whole environment, secrets
 # included, to the processes it spawns, so each wrapper starts its server with
 # `env -i` and only that server's own variables.
-{ pkgs, lib, inputs }:
+{ config, pkgs, lib, inputs }:
 
 let
   mcp-servers-nix = inputs.mcp-servers-nix.packages.${pkgs.stdenv.hostPlatform.system};
@@ -36,7 +36,7 @@ let
 
   # The container doesn't see the host's ssh config, so alcove's host key is set here too.
   alcove-known-hosts = pkgs.writeText "alcove-known-hosts"
-    "alcove.lion-zebra.ts.net ${builtins.readFile ../../../alcove/ssh_host_mldsa44_ed25519_key.pub}";
+    "alcove.lion-zebra.ts.net ${config.sshPublicKeys.hosts.alcove.publicKey}\n";
 
   # Playwright's --executable-path: CDP on fds 3/4, carried over ssh to
   # chromium-agent on alcove (machines/alcove/browser.nix), the same contract as

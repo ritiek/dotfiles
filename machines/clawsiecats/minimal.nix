@@ -16,6 +16,7 @@ in
     inputs.impermanence.nixosModules.impermanence
     inputs.disko.nixosModules.disko
     ./../../modules/nix.nix
+    ./../../modules/ssh.nix
   ];
 
   networking.hostName = "clawsiecats";
@@ -53,17 +54,10 @@ in
   # networking.networkmanager.enable = true;  # Easiest to use and most distros use this by default.
 
   users.mutableUsers = false;
-  users.users.root.openssh.authorizedKeys.keys = lib.mkDefault [
-    "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINmHZVbmzdVkoONuoeJhfIUDRvbhPeaSkhv0LXuNIyFfAAAAEXNzaDpyaXRpZWtAeXViaWth"
-    "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIHVwHXOotXjPLC/fXIEu/Xnc5ZiIwOKK4Amas/rb9/ZGAAAAEnNzaDpyaXRpZWtAeXViaWtrbw=="
-    "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAUVNBe5AkMEPT9fell8hjKrRh6CNaZBDNeBozB8TJseAAAAFHNzaDpyaXRpZWtAeXViaXNjdWl0"
-    "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEDg65I7F0cj4CFSbIlJ004zwq4IsxtAgyPlzFGXOUOUAAAAEnNzaDpyaXRpZWtAeXViaXNlYQ=="
-
-    (builtins.readFile ./../../modules/paintball.id_mldsa44_ed25519.pub)
-
+  users.users.root.openssh.authorizedKeys.keys = lib.mkDefault (config.sshPublicKeys.users.ritiek ++ [
     # Deploy key
     # "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDM4K9v5v6sGycejZDxf6fHpiLkt7dxuo/mINCE011y2"
-  ];
+  ]);
 
   services.openssh = {
     enable = true;

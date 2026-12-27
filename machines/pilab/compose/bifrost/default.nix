@@ -31,7 +31,7 @@ let
     };
   };
 
-  mcp = import ./mcp.nix { inherit pkgs lib inputs; };
+  mcp = import ./mcp.nix { inherit config pkgs lib inputs; };
   mcpClients = mcp.clients;
   mcpAccess = names: map (name: { mcp_client_name = name; tools_to_execute = [ "*" ]; }) names;
 

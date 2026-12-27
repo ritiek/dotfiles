@@ -18,6 +18,7 @@
     ./../../modules/attic-watch-store.nix
     ./../../modules/wifi/network-manager.nix
     ./../../modules/usbipd.nix
+    ./../../modules/ssh.nix
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
     ./../../modules/journald.nix
@@ -53,15 +54,9 @@
         # USB-UART adapter to switchboard's serial console (/dev/ttyACM0).
         "dialout"
       ];
-      openssh.authorizedKeys.keys = [
-        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINmHZVbmzdVkoONuoeJhfIUDRvbhPeaSkhv0LXuNIyFfAAAAEXNzaDpyaXRpZWtAeXViaWth ssh:ritiek@yubika"
-        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIHVwHXOotXjPLC/fXIEu/Xnc5ZiIwOKK4Amas/rb9/ZGAAAAEnNzaDpyaXRpZWtAeXViaWtrbw== ssh:ritiek@yubikko"
-        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAUVNBe5AkMEPT9fell8hjKrRh6CNaZBDNeBozB8TJseAAAAFHNzaDpyaXRpZWtAeXViaXNjdWl0 ssh:ritiek@yubiscuit"
-        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEDg65I7F0cj4CFSbIlJ004zwq4IsxtAgyPlzFGXOUOUAAAAEnNzaDpyaXRpZWtAeXViaXNlYQ== ssh:ritiek@yubisea"
-
-        (builtins.readFile ./../../modules/paintball.id_mldsa44_ed25519.pub)
+      openssh.authorizedKeys.keys = config.sshPublicKeys.users.ritiek ++ [
         # Bifrost's playwright-alcove MCP on pilab (machines/pilab/compose/bifrost/mcp.nix).
-        (builtins.readFile ./../pilab/compose/bifrost/alcove.id_mldsa44_ed25519.pub)
+        config.sshPublicKeys.services.alcovePlaywright
       ];
       packages = [
         inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.default
@@ -114,9 +109,6 @@
       settings = {
         PermitRootLogin = "no";
         PasswordAuthentication = false;
-      };
-      knownHosts = {
-        "github.com".publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
       };
     };
     timesyncd.enable = true;

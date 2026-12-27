@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 let
   # Forced command for Home Assistant on radrubble. The key can only write the
@@ -28,7 +28,7 @@ in
     # sshd runs the forced command through the login shell.
     shell = pkgs.bash;
     openssh.authorizedKeys.keys = [
-      ''restrict,command="${sshCommand}" ${builtins.readFile ./../../radrubble/homelab_trigger.id_mldsa44_ed25519.pub}''
+      ''restrict,command="${sshCommand}" ${config.sshPublicKeys.services.homelabTrigger}''
     ];
   };
   users.groups.homelab-trigger = { };

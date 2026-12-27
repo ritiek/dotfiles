@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 let
   # FIXME: Hardcoding my username for now. There should be a better way I guess.
   username = "ritiek";
@@ -14,7 +14,7 @@ in
   environment.etc."ssh/sudo_keys.d/${username}" = {
     # A copy, not a symlink: the PAM module rejects the group-writable /nix/store.
     mode = "0444";
-    text = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC8R2qe15XyGUVQSHlPsDg6lE9ekfoB+qRA6jjw9pXD5\n";
+    text = "${config.sshPublicKeys.users.sudoEd25519}\n";
   };
 
   users.users.${username}.extraGroups = lib.mkAfter [ "plugdev" ];

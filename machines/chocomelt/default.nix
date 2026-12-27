@@ -11,6 +11,7 @@
     inputs.nix-index-database.nixosModules.nix-index
     ./../../modules/nix.nix
     ./../../modules/sops.nix
+    ./../../modules/ssh.nix
     ./../../modules/tailscale-controlplane.nix
     ./../../modules/net-tuning.nix
     ./../../modules/journald.nix
@@ -98,17 +99,10 @@
       extraGroups = [
         "wheel"
       ];
-      openssh.authorizedKeys.keys = [
-        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINmHZVbmzdVkoONuoeJhfIUDRvbhPeaSkhv0LXuNIyFfAAAAEXNzaDpyaXRpZWtAeXViaWth"
-        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIHVwHXOotXjPLC/fXIEu/Xnc5ZiIwOKK4Amas/rb9/ZGAAAAEnNzaDpyaXRpZWtAeXViaWtrbw=="
-        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAUVNBe5AkMEPT9fell8hjKrRh6CNaZBDNeBozB8TJseAAAAFHNzaDpyaXRpZWtAeXViaXNjdWl0"
-        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEDg65I7F0cj4CFSbIlJ004zwq4IsxtAgyPlzFGXOUOUAAAAEnNzaDpyaXRpZWtAeXViaXNlYQ=="
-
-        (builtins.readFile ./../../modules/paintball.id_mldsa44_ed25519.pub)
-
+      openssh.authorizedKeys.keys = config.sshPublicKeys.users.ritiek ++ [
         # Home Assistant's Homelab tile on radrubble: only reports the mount.
         # /proc/mounts, since mountpoint(1) hangs on the NFS mount while pilab is away.
-        ''restrict,command="/run/current-system/sw/bin/grep -q ' /media/EVERYTHING_ELSE ' /proc/mounts && echo true || echo false" ${builtins.readFile ./../radrubble/homelab_trigger.id_mldsa44_ed25519.pub}''
+        ''restrict,command="/run/current-system/sw/bin/grep -q ' /media/EVERYTHING_ELSE ' /proc/mounts && echo true || echo false" ${config.sshPublicKeys.services.homelabTrigger}''
       ];
       packages = [
         inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.default
@@ -148,9 +142,6 @@
       settings = {
         PermitRootLogin = "no";
         PasswordAuthentication = false;
-      };
-      knownHosts = {
-        "github.com".publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
       };
     };
   };
