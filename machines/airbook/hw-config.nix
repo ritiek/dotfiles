@@ -34,6 +34,10 @@ in
   boot.initrd.systemd.emergencyAccess = true;
   systemd.services.emergency.environment.SYSTEMD_SULOGIN_FORCE = "1";
 
+  boot.initrd.systemd.extraBin = {
+    sg_vpd = "${pkgs.sg3_utils}/bin/sg_vpd";
+    sg_readcap = "${pkgs.sg3_utils}/bin/sg_readcap";
+  };
   # The SSD first shows up at USB 2 speed, then drops off and returns as a new USB 3 device
   # a few seconds later. Unlocking / before that leaves it on a disk that no longer exists.
   boot.initrd.systemd.services.wait-usb3 = {
@@ -62,6 +66,10 @@ in
             disk=$(dirname "$sys")
             echo unmap > "$disk"/device/scsi_disk/*/provisioning_mode
             echo 0 > "$disk/queue/rotational"
+            # The SSD's USB adapter rejected every TRIM until it had been asked for these.
+            sg_vpd -p lbpv "/dev/$(basename "$disk")"
+            sg_vpd -p bl "/dev/$(basename "$disk")"
+            sg_readcap -l "/dev/$(basename "$disk")"
             exit 0
           fi
         fi
