@@ -35,9 +35,9 @@ in
   # a few seconds later. Unlocking / before that leaves it on a disk that no longer exists.
   boot.initrd.systemd.services.wait-usb3 = {
     description = "Wait for the SSD to reconnect at USB 3 speed";
-    wantedBy = [ "systemd-cryptsetup@airbook.service" ];
-    before = [ "systemd-cryptsetup@airbook.service" ];
-    after = [ "dev-disk-by\\x2dpartlabel-airbook.device" ];
+    wantedBy = [ "systemd-cryptsetup@AIRBOOK.service" ];
+    before = [ "systemd-cryptsetup@AIRBOOK.service" ];
+    after = [ "dev-disk-by\\x2dlabel-AIRBOOK.device" ];
     unitConfig.DefaultDependencies = false;
     serviceConfig = {
       Type = "oneshot";
@@ -45,7 +45,7 @@ in
     };
     script = ''
       for i in $(seq 1 100); do
-        dev=$(readlink -f /dev/disk/by-partlabel/airbook || true)
+        dev=$(readlink -f /dev/disk/by-label/AIRBOOK || true)
         if [ -b "$dev" ]; then
           sys=$(readlink -f "/sys/class/block/$(basename "$dev")" || true)
           p=$sys
@@ -53,7 +53,7 @@ in
           speed=$(cat "$p/speed" 2>/dev/null || echo 0)
           # The unlock fails if systemd hasn't noticed the new device yet.
           [ "''${speed%.*}" -ge 5000 ] &&
-            [ "$(systemctl show -P SysFSPath 'dev-disk-by\x2dpartlabel-airbook.device')" = "$sys" ] &&
+            [ "$(systemctl show -P SysFSPath 'dev-disk-by\x2dlabel-AIRBOOK.device')" = "$sys" ] &&
             exit 0
         fi
         sleep 0.2
@@ -85,19 +85,19 @@ in
   };
 
   # Unlocked by the YubiKey (PIN and touch) or, without one, the passphrase.
-  boot.initrd.luks.devices.airbook = {
-    device = "/dev/disk/by-partlabel/airbook";
+  boot.initrd.luks.devices.AIRBOOK = {
+    device = "/dev/disk/by-label/AIRBOOK";
     allowDiscards = true; # this SSD crawls without TRIM
     crypttabExtraOpts = [ "fido2-device=auto" "token-timeout=10s" ];
   };
   # libcryptsetup's own token support asks for the YubiKey's PIN even when none is plugged in.
-  boot.initrd.systemd.services."systemd-cryptsetup@airbook" = {
+  boot.initrd.systemd.services."systemd-cryptsetup@AIRBOOK" = {
     overrideStrategy = "asDropin";
     environment.SYSTEMD_CRYPTSETUP_USE_TOKEN_MODULE = "0";
   };
 
   fileSystems."/" = {
-    device = "/dev/mapper/airbook";
+    device = "/dev/mapper/AIRBOOK";
     fsType = "btrfs";
     options = [ "noatime" "compress-force=zstd:3" ];
     autoResize = true;

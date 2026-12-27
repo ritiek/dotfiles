@@ -23,13 +23,12 @@ partition 2 with `sfdisk`, then write the root again inside a LUKS container:
 
 ```sh
 $ P=/dev/disk/by-partlabel/airbook
-$ sudo cryptsetup luksFormat --type luks2 $P
-$ sudo cryptsetup open --allow-discards $P airbook
-$ sudo dd if=$(sudo losetup -rfP --show result/airbook.raw)p2 of=/dev/mapper/airbook bs=4M conv=fsync status=progress
+$ sudo cryptsetup luksFormat --type luks2 --label AIRBOOK $P
+$ sudo cryptsetup open --allow-discards $P AIRBOOK
+$ sudo dd if=$(sudo losetup -rfP --show result/airbook.raw)p2 of=/dev/mapper/AIRBOOK bs=4M conv=fsync status=progress
 ```
 
-Don't give the container the label `airbook`, the btrfs inside already has it. Then mount
-`/dev/mapper/airbook` and:
+Then mount `/dev/mapper/AIRBOOK` and:
 
 - run `btrfs filesystem resize max <mountpoint>`;
 - put the host keys in `/etc/ssh/ssh_host_ed25519_key` and `/etc/ssh/ssh_host_mldsa44_ed25519_key`
@@ -39,7 +38,7 @@ Don't give the container the label `airbook`, the btrfs inside already has it. T
 Once it boots with the passphrase, add the YubiKey (PIN and touch):
 
 ```sh
-$ sudo systemd-cryptenroll --fido2-device=auto /dev/disk/by-partlabel/airbook
+$ sudo systemd-cryptenroll --fido2-device=auto /dev/disk/by-label/AIRBOOK
 ```
 
 At boot, enter the PIN and touch the key. Without a YubiKey it asks for the passphrase after 10 seconds.
