@@ -333,5 +333,17 @@
     };
   };
 
-  xdg.mimeApps.enable = true;
+  # Open links in Chromium. modules/home/zsh sets BROWSER to Zen for all machines.
+  programs.zsh.envExtra = lib.mkAfter ''
+    export BROWSER="chromium"
+  '';
+  xdg.mimeApps = {
+    enable = true;
+    defaultApplications = lib.genAttrs [
+      "x-scheme-handler/http"
+      "x-scheme-handler/https"
+      "text/html"
+      "application/xhtml+xml"
+    ] (_: [ "chromium-browser.desktop" ]);
+  };
 }
