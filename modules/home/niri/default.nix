@@ -879,6 +879,11 @@ ${if hostName == "airbook" then ''
 
     // Dictation key (F5 without Fn). A toggle, as niri has no key-release binds.
     XF86AudioMicMute repeat=false { spawn "${hex-dictation}"; }
+
+    // Spotlight key (F4 without Fn), as the MacBook has no Print key.
+    XF86Search { screenshot; }
+    Shift+XF86Search { screenshot-screen; }
+    Mod+XF86Search { screenshot-window; }
 '' else ''
     // Dictation
     F12 repeat=false { spawn "${hex-dictation}"; }
