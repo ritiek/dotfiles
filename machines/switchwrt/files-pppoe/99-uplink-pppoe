@@ -103,6 +103,13 @@ uci set dhcp.redmi5=host
 uci set dhcp.redmi5.name='Redmi-Note-11'
 uci set dhcp.redmi5.mac='42:c5:88:d0:96:68'
 uci set dhcp.redmi5.leasetime='12h'
+# Hostname catch-all: match any client claiming this name regardless of its
+# randomized MAC (and on both house and lan ranges), so forgetting/re-adding
+# the SSID or a new per-SSID MAC still gets the 12 h lease.  The two MAC
+# entries above stay as fallbacks until the hostname match is confirmed live.
+uci set dhcp.redmihost=host
+uci set dhcp.redmihost.name='Redmi-Note-11'
+uci set dhcp.redmihost.leasetime='12h'
 uci commit dhcp
 
 # House clients are LAN-side: the existing lan zone already has input ACCEPT

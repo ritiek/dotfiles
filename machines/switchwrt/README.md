@@ -210,15 +210,17 @@ AP. On any failure it rolls back to DHCP and lets the ONT be the router again.
   scoped rules on the next upgrade, not between upgrades.
 - Dynamic B uses a 5 min house DHCP lease, so clients re-lease quickly after a
   fallback instead of keeping a dead `192.168.2.250` gateway for 12 h.
-- One client exception: `Redmi-Note-11` gets per-host 12 h leases via
-  `dhcp.redmi` / `dhcp.redmi5` in `99-uplink-pppoe` for its two randomized
-  Android MACs (`f2:9a:60:b5:34:34` on GNXS-2.4G,
+- One client exception: `Redmi-Note-11` gets a per-host 12 h lease via
+  the hostname rule `dhcp.redmihost` in `99-uplink-pppoe` (dnsmasq matches
+  any client claiming that DHCP hostname regardless of MAC, on both house and
+  lan ranges), plus explicit `dhcp.redmi` / `dhcp.redmi5` entries for its two
+  current randomized Android MACs (`f2:9a:60:b5:34:34` on GNXS-2.4G,
   `42:c5:88:d0:96:68` on GNXS-5G). Android 13 on that phone does not renew
   before lease expiry when idle; at expiry it deauthenticates and re-associates
   Wi-Fi and sends a fresh DHCPDISCOVER, so with the 5 min house lease it
   reconnected every 5 min on both GNXS APs. The rest of the house keeps the
   5 min lease. Evidence:
-  `evidence/redmi-note-11-dhcp-lease-reconnect-2026-12-25.md` and
+  `evidence/redmi-note-11-dhcp-lease-reconnect-2026-12-25.md`,
   `evidence/redmi-note-11-5ghz-mac-lease-2026-12-28.md` in the XC220 project.
 - Clients that leased from the ONT during State A keep gateway `192.168.2.1`
   after the upgrade (the ONT gives static reservations an infinite lease and
@@ -373,11 +375,11 @@ reload_config && ifup wan
   `evidence/client-no-internet-dhcp-dns-2026-12-06.md` in the XC220 project.
 - **A phone reconnects every few minutes (Redmi Note 11).** The phone's DHCP
   client waits for lease expiry (300 s here) instead of renewing early, then
-  re-associates Wi-Fi and sends a fresh DHCPDISCOVER. Give each of its MACs a
-  longer per-host lease with `dhcp.<name>=host` (`mac`, `leasetime`); Android
-  uses a separate persistent randomized MAC per SSID, so add one entry per
-  GNXS SSID (`f2:9a...` for 2.4G, `42:c5...` for 5G). The house range stays
-  5 min. Evidence:
+  re-associates Wi-Fi and sends a fresh DHCPDISCOVER. Give that DHCP hostname a
+  longer per-host lease with `dhcp.<name>=host` (`name`, `leasetime`, no `mac`)
+  — dnsmasq matches the client-claimed hostname on all ranges, so it survives
+  Android's per-SSID randomized MAC changes; add explicit `mac` entries too as
+  fallbacks. The house range stays 5 min. Evidence:
   `evidence/redmi-note-11-dhcp-lease-reconnect-2026-12-25.md` and
   `evidence/redmi-note-11-5ghz-mac-lease-2026-12-28.md` in the XC220 project.
 - **Which physical ONT port is LAN1 vs LAN2 is not reliably labelled.** Bind
