@@ -71,6 +71,10 @@
     stateVersion = "26.11";
     username = "ritiek";
     homeDirectory = "/home/ritiek";
+    # The standalone docker-compose only finds buildx here. Without it, it uses the classic
+    # builder, whose cache `docker image prune` deletes.
+    file.".docker/cli-plugins/docker-buildx".source =
+      "${pkgs.docker-buildx}/libexec/docker/cli-plugins/docker-buildx";
     # mishy's list, minus what doesn't exist for aarch64-linux: spotify,
     # android-studio (and lutris and steam from its other modules).
     packages = with pkgs; [
