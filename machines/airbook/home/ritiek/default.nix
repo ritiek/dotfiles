@@ -216,6 +216,7 @@
     imv.enable = true;
     timidity.enable = true;
     gradle.enable = true;
+    ssh.includes = [ "~/.ssh/config.d/private-ips" ];
 
     # MCP servers from the Mac backup. Remote names and URLs match its saved
     # OAuth logins; those are imported into OpenCode's credential table.
