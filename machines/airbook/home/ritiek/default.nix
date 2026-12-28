@@ -138,6 +138,7 @@
       wifite2
       mitmproxy
       docker-compose
+      just
       cryptsetup
       openssl
       ffmpeg
