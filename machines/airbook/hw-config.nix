@@ -1,4 +1,4 @@
-{ config, pkgs, modulesPath, inputs, ... }:
+{ config, lib, pkgs, modulesPath, inputs, ... }:
 
 let
   inherit (config.system.build) toplevel;
@@ -24,6 +24,28 @@ in
 
   nixpkgs.hostPlatform = "aarch64-linux";
   hardware.asahi.enable = true;
+
+  # Asahi's experimental branch for monitors over USB-C, only on the left-front port.
+  # Not a specialisation: the device tree that enables it is in boot.bin, which every
+  # boot entry shares.
+  boot.kernelPackages =
+    let
+      asahiPkgs = config.hardware.asahi.pkgs;
+      version = "7.3.10";
+    in
+    lib.mkForce (asahiPkgs.linuxPackagesFor (asahiPkgs.linux-asahi.kernel.override {
+      buildLinux = args: asahiPkgs.buildLinux (args // {
+        inherit version;
+        pname = "linux-asahi-fairydust";
+        modDirVersion = version;
+        src = asahiPkgs.fetchFromGitHub {
+          owner = "AsahiLinux";
+          repo = "linux";
+          rev = "31f16a7e405993631cefda7a90e7c902f105b5f5"; # fairydust, 2026-12-21
+          hash = "sha256-FEE6avgsWqFVTn75AePl//XuWR3QcAuFaz0jvU6ZEaw=";
+        };
+      });
+    }));
 
   # u: no UAS for the SSD, the main suspect for it hanging under heavy I/O.
   # p: if it doesn't say whether it has a write cache, assume so, or flushes get skipped.
