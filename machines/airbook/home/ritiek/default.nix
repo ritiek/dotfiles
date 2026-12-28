@@ -176,6 +176,7 @@
 
       pavucontrol
 
+      gh
       awscli2
       ssm-session-manager-plugin
       nmap
