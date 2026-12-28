@@ -131,6 +131,7 @@ let
       default.path = builtins.toString sunrise;
       monitors = {
         "HDMI-A-1".path = builtins.toString sakura;
+        "DP-1".path = builtins.toString sakura; # airbook's USB-C monitor
         "HDMI-A-2".path = builtins.toString cactus;
       };
     };
@@ -388,7 +389,13 @@ debug {
 '' else if hostName == "airbook" then ''
 // 2560x1600 panel: 1920x1200 of workspace, the same width as mishy's screen.
 output "eDP-1" {
+    position x=0 y=0
     scale 1.333333
+}
+
+// USB-C monitor (1920x1080), above the laptop.
+output "DP-1" {
+    position x=0 y=-1080
 }
 '' else ''
 output "eDP-1" {
