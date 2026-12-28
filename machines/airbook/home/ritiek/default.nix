@@ -99,6 +99,7 @@
 
       unstable.krita
       unstable.blender
+      (import ../../../../modules/solidcraft.nix { inherit pkgs; })
       gimp3
       (import ../../../../modules/photocraft.nix { inherit pkgs inputs; })
 
@@ -252,6 +253,16 @@
       metabase = {
         type = "remote";
         url = "{file:${config.sops.secrets."metabase_mcp.url".path}}";
+      };
+      # Drives the open SolidCraft window if it allows agents, else runs without one.
+      solidcraft = {
+        type = "local";
+        command = [
+          "${import ../../../../modules/solidcraft.nix { inherit pkgs; }}/bin/solidcraft-cli"
+          "mcp"
+          "--allow-path"
+          "${config.home.homeDirectory}/Downloads"
+        ];
       };
       phoenix = {
         type = "local";
