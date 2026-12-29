@@ -127,6 +127,25 @@ let
     '';
   };
 
+  # Capitalized display names for the agents below: config has no field for it, and
+  # renaming the IDs would break references to them. Takes the IDs as an option because
+  # plugins run before OpenCode adds the config's agents.
+  agent-names = pkgs.writeTextDir "index.js" ''
+    import { Plugin } from "@opencode/plugin"
+
+    export default Plugin.define({
+      id: "agent-names",
+      async setup(ctx) {
+        await ctx.agent.transform((editor) => {
+          for (const id of ctx.options.ids)
+            editor.update(id, (agent) => {
+              agent.name = id.charAt(0).toUpperCase() + id.slice(1)
+            })
+        })
+      },
+    })
+  '';
+
   # Env var -> sops secret, exported to opencode (and its background server) at
   # launch. OPENCODE_API_KEY connects OpenCode Go; a saved /connect account for
   # the same provider overrides it, so don't keep one.
@@ -906,6 +925,7 @@ in
         # /edit-prefix: edit the system prompt and history the model sees in $EDITOR.
         "${inputs.opencode-prefix-editor.packages.${pkgs.stdenv.hostPlatform.system}.default}"
         "opencode-handoff@0.7.0"
+        [ "${agent-names}" { ids = lib.attrNames config.programs.opencode.settings.agent; } ]
       ] ++ lib.optional hasBifrostKey [ "${models-discovery}" {
         bifrost = {
           enabled = true;
