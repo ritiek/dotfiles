@@ -87,25 +87,81 @@ index 1fcc526..730a44c 100644
        const targetPath = typeof args.path === 'string' ? args.path.trim() : '';
        const appName = typeof args.app === 'string' ? args.app.trim() : '';
 diff --git a/packages/ui/src/components/chat/ChatInput.tsx b/packages/ui/src/components/chat/ChatInput.tsx
-index 4a8edec..fa9a44b 100644
+index 4a8edec..077e77f 100644
 --- a/packages/ui/src/components/chat/ChatInput.tsx
 +++ b/packages/ui/src/components/chat/ChatInput.tsx
-@@ -25,6 +25,7 @@ import { useComposerEditorActions } from './composer/input/useComposerEditorActi
+@@ -25,6 +25,8 @@ import { useComposerEditorActions } from './composer/input/useComposerEditorActi
  import { useComposerEditorHandlers } from './composer/input/useComposerEditorHandlers';
  import { useComposerEditorState } from './composer/input/useComposerEditorState';
  import { useComposerExpansion } from './composer/input/useComposerExpansion';
++import { lazyWithChunkRecovery } from '@/lib/chunkLoadRecovery';
 +import { useComposerExternalEditor } from './composer/input/useComposerExternalEditor';
  import { useComposerExternalSubmits } from './composer/input/useComposerExternalSubmits';
  import { useComposerFileDrop } from './composer/input/useComposerFileDrop';
  import { useComposerFileIntake } from './composer/input/useComposerFileIntake';
-@@ -109,6 +110,7 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
+@@ -62,6 +64,8 @@ import { useComposerSending } from './composer/input/useComposerSending';
+ import { useComposerSessionLifecycle } from './composer/input/useComposerSessionLifecycle';
+ import { useComposerSessionScope } from './composer/input/useComposerSessionScope';
+ 
++const PromptEditorDialog = lazyWithChunkRecovery(() => import('./composer/ui/PromptEditorDialog'));
++
+ const ChatInputComponent: React.FC<ChatInputProps> = ({
+     onOpenSettings, scrollToBottom, active = true, draftPresentationExiting = false,
+ }) => {
+@@ -109,6 +113,7 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
          dictationState, sessionScope, inlineContext, historySearchState, draftText, editorState, column,
          autocompleteState,
      });
-+    useComposerExternalEditor({ active, column, draftText, draftHistory, editorState, sessionScope });
++    const { inAppEdit, finishInAppEdit } = useComposerExternalEditor({ active, column, draftText, draftHistory, editorState, sessionScope });
      useComposerAttachmentCompatibility({ selection, sessionScope, column, inlineContext, draftText, i18n });
      const sessionLifecycle = useComposerSessionLifecycle({
          sessionScope, draftHistory, column, editorState, mobilePanels, draftText, preferences,
+@@ -223,6 +228,11 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
+                 sessionScope, reviewFlow, attachmentPreview, preferences, referenceActions, filePicker,
+                 mobilePanels, i18n, draftTarget,
+             })}
++            {inAppEdit ? (
++                <React.Suspense fallback={null}>
++                    <PromptEditorDialog text={inAppEdit.original} onClose={finishInAppEdit} />
++                </React.Suspense>
++            ) : null}
+         </ComposerSnippetDirectoryContext.Provider>
+     );
+ };
+diff --git a/packages/ui/src/components/chat/ModelControls.tsx b/packages/ui/src/components/chat/ModelControls.tsx
+index 57a950a..c3fa0fc 100644
+--- a/packages/ui/src/components/chat/ModelControls.tsx
++++ b/packages/ui/src/components/chat/ModelControls.tsx
+@@ -1,6 +1,8 @@
+ import { OPENCODE_TOOLS } from '@/lib/opencode/tools';
+ import { useOpenWhenReady } from '@/hooks/useOpenWhenReady';
+ import React from 'react';
++import { useKeybind } from '@/hooks/useKeybind';
++import { hasActiveBtwComposer } from '@/hooks/keyboard-shortcut-dom';
+ import { useChatColumnActions, useChatSessionSelection } from './chatColumnSession';
+ import { MobileModelButton } from './MobileModelButton';
+ import { useAgentMissingFromCatalog, useModelMissingFromCatalog } from './agentAvailability';
+@@ -486,6 +488,10 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
+     const setAgentMenuOpen = selection ? onModelSelectorOpenChange ?? setLocalModelSelectorOpen : setModelSelectorOpen;
+     const handleModelMenuOpenChange = useOpenWhenReady(controlledSessionId ?? currentSessionId, isReady, isUnavailable, setAgentMenuOpen);
+     const handleAgentMenuOpenChange = useOpenWhenReady(controlledSessionId ?? currentSessionId, canSelectAgent, agentsUnavailable, setIsAgentSelectorOpen);
++    useKeybind('open_agent_selector', () => {
++        if (selection || isCompact || !canSelectAgent || hasActiveBtwComposer()) return false;
++        setIsAgentSelectorOpen((open) => !open);
++    });
+     const connectProvider = useConnectProviderAction(columnDirectory ?? activeTarget?.directory, () => {
+         setAgentMenuOpen(false);
+         closeMobilePanel();
+@@ -2532,6 +2538,9 @@ export const ModelControls: React.FC<ModelControlsProps> = ({
+                         handleAgentChange(topAgent.name);
+                         setIsAgentSelectorOpen(false);
+                     }
++                } else if (event.key === 'Escape' && !isIMECompositionEvent(event)) {
++                    event.preventDefault();
++                    setIsAgentSelectorOpen(false);
+                 }
+                 event.stopPropagation();
+             };
 diff --git a/packages/ui/src/components/chat/composer/input/useComposerDraftHistory.ts b/packages/ui/src/components/chat/composer/input/useComposerDraftHistory.ts
 index 7508482..3faec15 100644
 --- a/packages/ui/src/components/chat/composer/input/useComposerDraftHistory.ts
@@ -140,15 +196,15 @@ index 0000000..7ad0700
 +});
 diff --git a/packages/ui/src/components/chat/composer/input/useComposerExternalEditor.ts b/packages/ui/src/components/chat/composer/input/useComposerExternalEditor.ts
 new file mode 100644
-index 0000000..980b3b2
+index 0000000..6c1320e
 --- /dev/null
 +++ b/packages/ui/src/components/chat/composer/input/useComposerExternalEditor.ts
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,88 @@
 +import React from 'react';
 +import { toast } from '@/components/ui';
-+import { useKeybind } from '@/hooks/useKeybind';
++import { useKeybinds } from '@/hooks/useKeybind';
 +import { isEditableEventTarget } from '@/hooks/keyboard-shortcut-dom';
-+import { getChatDraftIdentityKey } from '@/lib/chatDraftPersistence';
++import { getChatDraftIdentityKey, type ChatDraftIdentity } from '@/lib/chatDraftPersistence';
 +import { canUseElectronDesktopIPC, invokeDesktop } from '@/lib/desktop';
 +import { appendWithLineBreaks } from '../text';
 +import type { useComposerColumn } from './useComposerColumn';
@@ -166,44 +222,148 @@ index 0000000..980b3b2
 +    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'chatDraftIdentity'>;
 +};
 +
++type PromptEdit = { original: string; identity: ChatDraftIdentity | null };
++
 +// Text typed or sent while the editor was open is kept, never replaced.
 +export const mergeExternalEdit = (current: string, original: string, edited: string): string => (
 +    current === original ? edited : appendWithLineBreaks(current, edited)
 +);
 +
++/** Ctrl+X E edits the prompt in $EDITOR. Ctrl+X Shift+E edits it in the dialog this returns the state for. */
 +export function useComposerExternalEditor({
 +    active, column, draftText, draftHistory, editorState, sessionScope,
-+}: Dependencies): void {
++}: Dependencies): { inAppEdit: PromptEdit | null; finishInAppEdit: (edited: string) => void } {
 +    const { composerText, setMessage, currentChatDraftIdentityRef } = draftText;
 +    const { composerRef, composerFormRef } = editorState;
 +    const { chatDraftIdentity } = sessionScope;
 +    const editingRef = React.useRef(false);
++    const [inAppEdit, setInAppEdit] = React.useState<PromptEdit | null>(null);
 +
-+    useKeybind('edit_prompt_externally', (event) => {
-+        if (!canUseElectronDesktopIPC()) return false;
-+        const inThisComposer = event.target instanceof Node && composerFormRef.current?.contains(event.target);
-+        if (!inThisComposer && (!active || column.columnPinned || isEditableEventTarget(event.target))) return false;
-+        if (editingRef.current) return;
-+        editingRef.current = true;
-+        const original = composerText.get();
-+        void invokeDesktop<string>('desktop_edit_text', { text: original }).then((edited) => {
-+            if (edited === null || edited === original) return;
-+            const shown = currentChatDraftIdentityRef.current;
-+            const away = chatDraftIdentity
-+                && (!shown || getChatDraftIdentityKey(shown) !== getChatDraftIdentityKey(chatDraftIdentity));
-+            if (away) {
-+                draftHistory.updateAwayDraft(chatDraftIdentity, (text) => mergeExternalEdit(text, original, edited));
++    const isForThisComposer = (event: KeyboardEvent): boolean => {
++        if (event.target instanceof Node && composerFormRef.current?.contains(event.target)) return true;
++        return active && !column.columnPinned && !isEditableEventTarget(event.target);
++    };
++
++    const applyEdit = ({ original, identity }: PromptEdit, edited: string) => {
++        const shown = currentChatDraftIdentityRef.current;
++        const away = identity && (!shown || getChatDraftIdentityKey(shown) !== getChatDraftIdentityKey(identity));
++        if (away) {
++            if (edited !== original) {
++                draftHistory.updateAwayDraft(identity, (text) => mergeExternalEdit(text, original, edited));
++            }
++            return;
++        }
++        if (edited !== original) setMessage(mergeExternalEdit(composerText.get(), original, edited));
++        requestAnimationFrame(() => {
++            composerRef.current?.focus();
++            composerRef.current?.setSelection(composerText.get().length);
++        });
++    };
++
++    useKeybinds({
++        edit_prompt_externally: (event) => {
++            if (!canUseElectronDesktopIPC() || !isForThisComposer(event)) return false;
++            if (editingRef.current) return;
++            editingRef.current = true;
++            const edit = { original: composerText.get(), identity: chatDraftIdentity };
++            void invokeDesktop<string>('desktop_edit_text', { text: edit.original })
++                .then((edited) => applyEdit(edit, edited ?? edit.original))
++                .catch((error) => { toast.error(error instanceof Error ? error.message : String(error)); })
++                .finally(() => { editingRef.current = false; });
++        },
++        edit_prompt_in_app: (event) => {
++            if (!isForThisComposer(event)) return false;
++            if (editingRef.current) return;
++            editingRef.current = true;
++            setInAppEdit({ original: composerText.get(), identity: chatDraftIdentity });
++        },
++    });
++
++    const finishInAppEdit = (edited: string) => {
++        if (!inAppEdit) return;
++        editingRef.current = false;
++        setInAppEdit(null);
++        applyEdit(inAppEdit, edited);
++    };
++
++    return { inAppEdit, finishInAppEdit };
++}
+diff --git a/packages/ui/src/components/chat/composer/ui/PromptEditorDialog.tsx b/packages/ui/src/components/chat/composer/ui/PromptEditorDialog.tsx
+new file mode 100644
+index 0000000..131a043
+--- /dev/null
++++ b/packages/ui/src/components/chat/composer/ui/PromptEditorDialog.tsx
+@@ -0,0 +1,71 @@
++import React from 'react';
++import { EditorView } from '@codemirror/view';
++import { toast } from '@/components/ui';
++import { Button } from '@/components/ui/button';
++import { CodeMirrorEditor } from '@/components/ui/CodeMirrorEditor';
++import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
++import { useThemeSystem } from '@/contexts/useThemeSystem';
++import { createFlexokiCodeMirrorTheme } from '@/lib/codemirror/flexokiTheme';
++import { languageByExtension } from '@/lib/codemirror/languageByExtension';
++import { bindVimFile, syncVimMappings } from '@/lib/codemirror/vimModeExtension';
++import { useI18n } from '@/lib/i18n';
++import { shortcutRegistry } from '@/lib/shortcuts';
++import { useUIStore } from '@/stores/useUIStore';
++
++/** Edits the prompt in the file editor. In Vim mode :w, :q, :q!, :wq and :x work as they do on a file. */
++export default function PromptEditorDialog({ text, onClose }: { text: string; onClose: (saved: string) => void }) {
++    const { t } = useI18n();
++    const { currentTheme } = useThemeSystem();
++    const editorFontSize = useUIStore((state) => state.editorFontSize);
++    const vimMode = useUIStore((state) => state.fileEditorKeymap === 'vim');
++    const vimMappings = useUIStore((state) => state.fileEditorVimMappings);
++    const [value, setValue] = React.useState(text);
++    const valueRef = React.useRef(text);
++    const savedRef = React.useRef(text);
++
++    React.useEffect(() => shortcutRegistry.suspend(), []);
++    React.useEffect(() => {
++        if (vimMode) syncVimMappings(vimMappings);
++    }, [vimMappings, vimMode]);
++
++    const extensions = React.useMemo(() => [
++        createFlexokiCodeMirrorTheme(currentTheme, { fontSize: editorFontSize }),
++        languageByExtension('prompt.md') ?? [],
++        EditorView.lineWrapping,
++    ], [currentTheme, editorFontSize]);
++
++    const bindVim = (view: EditorView) => bindVimFile(view, {
++        write: () => { savedRef.current = valueRef.current; },
++        quit: (force) => {
++            if (!force && valueRef.current !== savedRef.current) {
++                toast.error('No write since last change (add ! to override)');
 +                return;
 +            }
-+            setMessage(mergeExternalEdit(composerText.get(), original, edited));
-+            requestAnimationFrame(() => {
-+                composerRef.current?.focus();
-+                composerRef.current?.setSelection(composerText.get().length);
-+            });
-+        }).catch((error) => {
-+            toast.error(error instanceof Error ? error.message : String(error));
-+        }).finally(() => { editingRef.current = false; });
++            onClose(savedRef.current);
++        },
 +    });
++
++    return (
++        // Escape belongs to Vim, and a stray click must not drop the edit.
++        <Dialog open onOpenChange={(_open, details) => details.cancel()}>
++            <DialogContent showCloseButton={false} className="h-[80vh] max-w-4xl gap-3">
++                <DialogTitle>{t('settings.openchamber.keyboardShortcuts.action.edit_prompt_in_app.label')}</DialogTitle>
++                <div className="min-h-0 flex-1">
++                    <CodeMirrorEditor
++                        value={value}
++                        onChange={(next) => { valueRef.current = next; setValue(next); }}
++                        extensions={extensions}
++                        className="h-full"
++                        vimMode={vimMode}
++                        enableSearch
++                        onViewReady={bindVim}
++                    />
++                </div>
++                <DialogFooter>
++                    <Button size="sm" variant="outline" onClick={() => onClose(savedRef.current)}>{t('dialog.common.actions.cancel')}</Button>
++                    <Button size="sm" onClick={() => onClose(valueRef.current)}>{t('inlineComment.actions.save')}</Button>
++                </DialogFooter>
++            </DialogContent>
++        </Dialog>
++    );
 +}
 diff --git a/packages/ui/src/components/layout/SessionTabsStrip.tsx b/packages/ui/src/components/layout/SessionTabsStrip.tsx
 index 718fab9..dc6f578 100644
@@ -322,23 +482,99 @@ index 5f593d5..8344513 100644
          && activateSessionTabByIndex(sessionTabDigit - 1)
        ) {
          event.preventDefault();
+diff --git a/packages/ui/src/lib/codemirror/vimFile.test.ts b/packages/ui/src/lib/codemirror/vimFile.test.ts
+new file mode 100644
+index 0000000..a27847e
+--- /dev/null
++++ b/packages/ui/src/lib/codemirror/vimFile.test.ts
+@@ -0,0 +1,39 @@
++import { expect, test } from 'bun:test';
++import { Window } from 'happy-dom';
++
++const dom = new Window();
++Object.assign(globalThis, {
++  window: dom,
++  document: dom.document,
++  navigator: dom.navigator,
++  MutationObserver: dom.MutationObserver,
++  Node: dom.Node,
++  HTMLElement: dom.HTMLElement,
++  getComputedStyle: dom.getComputedStyle.bind(dom),
++  requestAnimationFrame: (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0),
++  cancelAnimationFrame: (id: number) => clearTimeout(id),
++});
++
++const { Vim, getCM } = await import('@replit/codemirror-vim');
++const { EditorView } = await import('@codemirror/view');
++const { bindVimFile, createVimModeExtensions } = await import('./vimModeExtension');
++
++const run = (view: InstanceType<typeof EditorView>, command: string) => {
++  const cm = getCM(view);
++  if (!cm) throw new Error('no Vim editor');
++  Vim.handleEx(cm as Parameters<typeof Vim.handleEx>[0], command);
++};
++
++test('Vim file commands act on the bound editor only', () => {
++  const calls: string[] = [];
++  const view = new EditorView({ extensions: createVimModeExtensions(true) });
++  const other = new EditorView({ extensions: createVimModeExtensions(true) });
++  bindVimFile(view, { write: () => calls.push('write'), quit: (force) => calls.push(`quit ${force}`) });
++
++  for (const command of ['w', 'q', 'q!', 'wq', 'x']) run(view, command);
++  expect(calls).toEqual(['write', 'quit false', 'quit true', 'write', 'quit true', 'write', 'quit true']);
++  for (const command of ['w', 'q', 'wq']) run(other, command);
++  expect(calls).toHaveLength(7);
++  view.destroy();
++  other.destroy();
++});
+diff --git a/packages/ui/src/lib/codemirror/vimModeExtension.ts b/packages/ui/src/lib/codemirror/vimModeExtension.ts
+index 2c31dc8..85bf636 100644
+--- a/packages/ui/src/lib/codemirror/vimModeExtension.ts
++++ b/packages/ui/src/lib/codemirror/vimModeExtension.ts
+@@ -54,6 +54,24 @@ export function createVimModeExtensions(enabled: boolean | undefined): Extension
+   return [vim(), showPanel.of(bottomVimStatusPanel), drawSelection(), timerCaretBlink()];
+ }
+ 
++type VimFile = { write: () => void; quit: (force: boolean) => void };
++const vimFiles = new WeakMap<object, VimFile>();
++
++/** Gives :w, :q, :wq and :x something to act on in this editor. They do nothing in the others. */
++export function bindVimFile(view: EditorView, file: VimFile): void {
++  const cm = getCM(view);
++  if (cm) vimFiles.set(cm, file);
++}
++
++const writeAndQuit = (cm: object) => {
++  vimFiles.get(cm)?.write();
++  vimFiles.get(cm)?.quit(true);
++};
++Vim.defineEx('write', 'w', (cm) => vimFiles.get(cm)?.write());
++Vim.defineEx('quit', 'q', (cm, params) => vimFiles.get(cm)?.quit(params.argString?.trim() === '!'));
++Vim.defineEx('wq', 'wq', writeAndQuit);
++Vim.defineEx('xit', 'x', writeAndQuit);
++
+ let appliedSource: string | null = null;
+ let applied: VimMapping[] = [];
+ 
 diff --git a/packages/ui/src/lib/i18n/messages/en.settings.ts b/packages/ui/src/lib/i18n/messages/en.settings.ts
-index 32e110d..e7b6196 100644
+index 32e110d..c920b7e 100644
 --- a/packages/ui/src/lib/i18n/messages/en.settings.ts
 +++ b/packages/ui/src/lib/i18n/messages/en.settings.ts
-@@ -1580,6 +1580,7 @@ export const settingsDict = {
+@@ -1580,6 +1580,9 @@ export const settingsDict = {
    'settings.openchamber.keyboardShortcuts.action.cycle_favorite_model_backward.label': 'Cycle favorite model backward',
    'settings.openchamber.keyboardShortcuts.action.open_model_selector.label': 'Open model selector',
    'settings.openchamber.keyboardShortcuts.action.expand_input.label': 'Expand input',
 +  'settings.openchamber.keyboardShortcuts.action.edit_prompt_externally.label': 'Edit prompt in $EDITOR',
++  'settings.openchamber.keyboardShortcuts.action.edit_prompt_in_app.label': 'Edit prompt in the built-in editor',
++  'settings.openchamber.keyboardShortcuts.action.open_agent_selector.label': 'Open agent selector',
    'settings.openchamber.keyboardShortcuts.action.open_timeline_dialog.label': 'Open conversation timeline',
    'settings.openchamber.keyboardShortcuts.action.toggle_prompt_navigator.label': 'Toggle prompt navigator',
    'settings.openchamber.keyboardShortcuts.warning.contextualPrefix': 'This sequence shares a contextual prefix with {action}. That action takes priority while its context is active.',
 diff --git a/packages/ui/src/lib/shortcuts/config.ts b/packages/ui/src/lib/shortcuts/config.ts
-index 3581f81..6089663 100644
+index 3581f81..bebfed8 100644
 --- a/packages/ui/src/lib/shortcuts/config.ts
 +++ b/packages/ui/src/lib/shortcuts/config.ts
-@@ -152,6 +152,12 @@ const SHORTCUT_GROUPS = {
+@@ -152,6 +152,18 @@ const SHORTCUT_GROUPS = {
        customizable: true,
        settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.expand_input.label',
      },
@@ -348,6 +584,25 @@ index 3581f81..6089663 100644
 +      customizable: true,
 +      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.edit_prompt_externally.label',
 +    },
++    {
++      id: 'edit_prompt_in_app',
++      defaultBinding: 'mod+x shift+e',
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.edit_prompt_in_app.label',
++    },
      {
        id: 'toggle_dictation',
        defaultBinding: 'mod+alt+v',
+@@ -214,6 +226,12 @@ const SHORTCUT_GROUPS = {
+       customizable: true,
+       settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.cycle_thinking_variant.label',
+     },
++    {
++      id: 'open_agent_selector',
++      defaultBinding: 'mod+x a',
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.open_agent_selector.label',
++    },
+     {
+       id: 'cycle_agent',
+       defaultBinding: 'tab',

@@ -1,8 +1,9 @@
 # OpenChamber, with the keys and settings of our OpenCode TUI (see modules/home/opencode).
 { config, inputs, lib, pkgs, ... }:
 let
-  # Ctrl+X E edits the prompt in $EDITOR in a Ghostty window, Ctrl+X still cuts a selection, every
-  # opened session keeps a tab, and Alt+1-9 switches tabs while typing.
+  # Ctrl+X E edits the prompt in $EDITOR in a Ghostty window and Ctrl+X Shift+E in the built-in
+  # editor, Ctrl+X A lists agents, Ctrl+X still cuts a selection, every opened session keeps a
+  # tab, and Alt+1-9 switches tabs while typing.
   patched = pkg: pkg.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ./prompt-editor.patch ];
   });
