@@ -223,7 +223,7 @@
 
   zramSwap = {
     enable = true;
-    memoryPercent = 150;
+    memoryPercent = 200;
   };
 
   boot.tmp.cleanOnBoot = true;
