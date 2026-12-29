@@ -39,6 +39,7 @@
     ./../../../../modules/home/feishin
     ./../../../../modules/home/sioyek.nix
     ./../../../../modules/home/opencode
+    ./../../../../modules/home/openchamber
     ./../../../../modules/home/direnv.nix
     ./../../../../modules/home/rbw.nix
   ];
@@ -169,10 +170,6 @@
           substituteInPlace $out/share/applications/*.desktop \
             --replace-fail "text/markdown;text/x-r-markdown;" ""
         '';
-      })
-      # With our wrapped opencode, which exports the API keys.
-      (inputs.openchamber.packages.${pkgs.stdenv.hostPlatform.system}.openchamber-desktop.override {
-        opencodeCli = config.programs.opencode.package;
       })
       sqlcipher
       sqldiff

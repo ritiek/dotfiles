@@ -1,0 +1,353 @@
+diff --git a/packages/electron/external-editor.mjs b/packages/electron/external-editor.mjs
+new file mode 100644
+index 0000000..f8cf151
+--- /dev/null
++++ b/packages/electron/external-editor.mjs
+@@ -0,0 +1,20 @@
++import { spawn } from 'node:child_process';
++import fsp from 'node:fs/promises';
++import os from 'node:os';
++import path from 'node:path';
++
++export const editTextExternally = async (text, env = process.env) => {
++  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'openchamber-prompt-'));
++  try {
++    const file = path.join(dir, 'prompt.md');
++    await fsp.writeFile(file, text);
++    const editor = (env.VISUAL || env.EDITOR || 'vi').split(' ').filter(Boolean);
++    await new Promise((resolve, reject) => {
++      spawn('ghostty', ['-e', ...editor, file], { env, stdio: 'ignore' }).once('error', reject).once('exit', resolve);
++    });
++    // Editors end the file with a newline the prompt never had.
++    return (await fsp.readFile(file, 'utf8')).replace(/\n$/, '');
++  } finally {
++    await fsp.rm(dir, { recursive: true, force: true });
++  }
++};
+diff --git a/packages/electron/external-editor.test.mjs b/packages/electron/external-editor.test.mjs
+new file mode 100644
+index 0000000..2905614
+--- /dev/null
++++ b/packages/electron/external-editor.test.mjs
+@@ -0,0 +1,34 @@
++import assert from 'node:assert/strict';
++import fs from 'node:fs/promises';
++import os from 'node:os';
++import path from 'node:path';
++import test from 'node:test';
++import { editTextExternally } from './external-editor.mjs';
++
++const withGhostty = async (script, run) => {
++  const bin = await fs.mkdtemp(path.join(os.tmpdir(), 'fake-ghostty-'));
++  try {
++    await fs.writeFile(path.join(bin, 'ghostty'), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
++    return await run({ PATH: `${bin}:${process.env.PATH}`, EDITOR: 'nvim -n', LOG: path.join(bin, 'log') });
++  } finally {
++    await fs.rm(bin, { recursive: true, force: true });
++  }
++};
++
++test('returns what the editor saved, without its final newline, and removes the file', async () => {
++  await withGhostty('printf "%s\\n" "$*" > "$LOG"; cat "$4" >> "$LOG"; printf "edited\\n\\n" > "$4"', async (env) => {
++    assert.equal(await editTextExternally('draft', env), 'edited\n');
++    const [args, seen] = (await fs.readFile(env.LOG, 'utf8')).split('\n');
++    assert.match(args, /^-e nvim -n \/.*prompt\.md$/);
++    assert.equal(seen, 'draft');
++    await assert.rejects(fs.stat(args.split(' ').at(-1)));
++  });
++});
++
++test('returns the draft unchanged when the editor quits without saving', async () => {
++  assert.equal(await withGhostty('exit 1', (env) => editTextExternally('draft', env)), 'draft');
++});
++
++test('fails when the terminal is missing', async () => {
++  await assert.rejects(editTextExternally('draft', { PATH: '/nonexistent' }), /ENOENT/);
++});
+diff --git a/packages/electron/main.mjs b/packages/electron/main.mjs
+index 1fcc526..730a44c 100644
+--- a/packages/electron/main.mjs
++++ b/packages/electron/main.mjs
+@@ -56,6 +56,7 @@ import { hideWindow, isWindowHidePending, showWindow } from './window-hide.mjs';
+ import { macTrafficLightPosition, macosMajorVersion } from './macos-titlebar.mjs';
+ import { attachMacTrafficLightRefreshers, setMacTrafficLightHeaderHeight } from './window-traffic-lights.mjs';
+ import { parseExternalUrl } from './external-url-policy.mjs';
++import { editTextExternally } from './external-editor.mjs';
+ import { createBrowserPanelDriver } from './browser-panel-driver.mjs';
+ import {
+   APP_USER_MODEL_ID,
+@@ -3802,6 +3803,9 @@ const handleInvoke = async (browserWindow, command, args = {}, senderWebContents
+       await clearAppCache({ session: session.defaultSession, windows: BrowserWindow.getAllWindows() });
+       return null;
+ 
++    case 'desktop_edit_text':
++      return editTextExternally(String(args.text ?? ''));
++
+     case 'desktop_open_path': {
+       const targetPath = typeof args.path === 'string' ? args.path.trim() : '';
+       const appName = typeof args.app === 'string' ? args.app.trim() : '';
+diff --git a/packages/ui/src/components/chat/ChatInput.tsx b/packages/ui/src/components/chat/ChatInput.tsx
+index 4a8edec..fa9a44b 100644
+--- a/packages/ui/src/components/chat/ChatInput.tsx
++++ b/packages/ui/src/components/chat/ChatInput.tsx
+@@ -25,6 +25,7 @@ import { useComposerEditorActions } from './composer/input/useComposerEditorActi
+ import { useComposerEditorHandlers } from './composer/input/useComposerEditorHandlers';
+ import { useComposerEditorState } from './composer/input/useComposerEditorState';
+ import { useComposerExpansion } from './composer/input/useComposerExpansion';
++import { useComposerExternalEditor } from './composer/input/useComposerExternalEditor';
+ import { useComposerExternalSubmits } from './composer/input/useComposerExternalSubmits';
+ import { useComposerFileDrop } from './composer/input/useComposerFileDrop';
+ import { useComposerFileIntake } from './composer/input/useComposerFileIntake';
+@@ -109,6 +110,7 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
+         dictationState, sessionScope, inlineContext, historySearchState, draftText, editorState, column,
+         autocompleteState,
+     });
++    useComposerExternalEditor({ active, column, draftText, draftHistory, editorState, sessionScope });
+     useComposerAttachmentCompatibility({ selection, sessionScope, column, inlineContext, draftText, i18n });
+     const sessionLifecycle = useComposerSessionLifecycle({
+         sessionScope, draftHistory, column, editorState, mobilePanels, draftText, preferences,
+diff --git a/packages/ui/src/components/chat/composer/input/useComposerDraftHistory.ts b/packages/ui/src/components/chat/composer/input/useComposerDraftHistory.ts
+index 7508482..3faec15 100644
+--- a/packages/ui/src/components/chat/composer/input/useComposerDraftHistory.ts
++++ b/packages/ui/src/components/chat/composer/input/useComposerDraftHistory.ts
+@@ -194,11 +194,8 @@ export function useComposerDraftHistory({
+             const editor = composerRef.current;
+             if (!editor) return;
+             if (source === 'fork') editor.focus();
+-            if (source !== 'fork' && draftCaretModeRef.current.atEnd) {
+-                editor.setSelection(editor.getValue().length);
+-            } else {
+-                editor.selectAll();
+-            }
++            // Selecting the draft would make Ctrl+X, the shortcut leader, cut all of it.
++            editor.setSelection(editor.getValue().length);
+         },
+     });
+ 
+diff --git a/packages/ui/src/components/chat/composer/input/useComposerExternalEditor.test.ts b/packages/ui/src/components/chat/composer/input/useComposerExternalEditor.test.ts
+new file mode 100644
+index 0000000..7ad0700
+--- /dev/null
++++ b/packages/ui/src/components/chat/composer/input/useComposerExternalEditor.test.ts
+@@ -0,0 +1,8 @@
++import { expect, test } from 'bun:test';
++import { mergeExternalEdit } from './useComposerExternalEditor';
++
++test('replaces the untouched draft and keeps text typed meanwhile', () => {
++  expect(mergeExternalEdit('draft', 'draft', 'edited')).toBe('edited');
++  expect(mergeExternalEdit('', 'draft', 'edited').trim()).toBe('edited');
++  expect(mergeExternalEdit('draft and more', 'draft', 'edited').trim()).toBe('draft and more\n\nedited');
++});
+diff --git a/packages/ui/src/components/chat/composer/input/useComposerExternalEditor.ts b/packages/ui/src/components/chat/composer/input/useComposerExternalEditor.ts
+new file mode 100644
+index 0000000..980b3b2
+--- /dev/null
++++ b/packages/ui/src/components/chat/composer/input/useComposerExternalEditor.ts
+@@ -0,0 +1,61 @@
++import React from 'react';
++import { toast } from '@/components/ui';
++import { useKeybind } from '@/hooks/useKeybind';
++import { isEditableEventTarget } from '@/hooks/keyboard-shortcut-dom';
++import { getChatDraftIdentityKey } from '@/lib/chatDraftPersistence';
++import { canUseElectronDesktopIPC, invokeDesktop } from '@/lib/desktop';
++import { appendWithLineBreaks } from '../text';
++import type { useComposerColumn } from './useComposerColumn';
++import type { useComposerDraftHistory } from './useComposerDraftHistory';
++import type { useComposerDraftText } from './useComposerDraftText';
++import type { useComposerEditorState } from './useComposerEditorState';
++import type { useComposerSessionScope } from './useComposerSessionScope';
++
++type Dependencies = {
++    active: boolean;
++    column: Pick<ReturnType<typeof useComposerColumn>, 'columnPinned'>;
++    draftText: Pick<ReturnType<typeof useComposerDraftText>, 'composerText' | 'setMessage' | 'currentChatDraftIdentityRef'>;
++    draftHistory: Pick<ReturnType<typeof useComposerDraftHistory>, 'updateAwayDraft'>;
++    editorState: Pick<ReturnType<typeof useComposerEditorState>, 'composerRef' | 'composerFormRef'>;
++    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'chatDraftIdentity'>;
++};
++
++// Text typed or sent while the editor was open is kept, never replaced.
++export const mergeExternalEdit = (current: string, original: string, edited: string): string => (
++    current === original ? edited : appendWithLineBreaks(current, edited)
++);
++
++export function useComposerExternalEditor({
++    active, column, draftText, draftHistory, editorState, sessionScope,
++}: Dependencies): void {
++    const { composerText, setMessage, currentChatDraftIdentityRef } = draftText;
++    const { composerRef, composerFormRef } = editorState;
++    const { chatDraftIdentity } = sessionScope;
++    const editingRef = React.useRef(false);
++
++    useKeybind('edit_prompt_externally', (event) => {
++        if (!canUseElectronDesktopIPC()) return false;
++        const inThisComposer = event.target instanceof Node && composerFormRef.current?.contains(event.target);
++        if (!inThisComposer && (!active || column.columnPinned || isEditableEventTarget(event.target))) return false;
++        if (editingRef.current) return;
++        editingRef.current = true;
++        const original = composerText.get();
++        void invokeDesktop<string>('desktop_edit_text', { text: original }).then((edited) => {
++            if (edited === null || edited === original) return;
++            const shown = currentChatDraftIdentityRef.current;
++            const away = chatDraftIdentity
++                && (!shown || getChatDraftIdentityKey(shown) !== getChatDraftIdentityKey(chatDraftIdentity));
++            if (away) {
++                draftHistory.updateAwayDraft(chatDraftIdentity, (text) => mergeExternalEdit(text, original, edited));
++                return;
++            }
++            setMessage(mergeExternalEdit(composerText.get(), original, edited));
++            requestAnimationFrame(() => {
++                composerRef.current?.focus();
++                composerRef.current?.setSelection(composerText.get().length);
++            });
++        }).catch((error) => {
++            toast.error(error instanceof Error ? error.message : String(error));
++        }).finally(() => { editingRef.current = false; });
++    });
++}
+diff --git a/packages/ui/src/components/layout/SessionTabsStrip.tsx b/packages/ui/src/components/layout/SessionTabsStrip.tsx
+index 718fab9..dc6f578 100644
+--- a/packages/ui/src/components/layout/SessionTabsStrip.tsx
++++ b/packages/ui/src/components/layout/SessionTabsStrip.tsx
+@@ -307,8 +307,12 @@ export const SessionTabsStrip: React.FC<{
+         useProjectsStore.getState().projects.map((project) => project.path),
+       ));
+     }
+-    if (currentSessionId) ensureTab(currentSessionId, currentRunMemberIds);
+-  }, [currentRunMemberIds, currentSessionDirectory, currentSessionId, draftDirectory, draftIsChat, draftOpen, draftProjectPath, ensureTab, enterScope, perWorkspace, sessionsLoaded]);
++    if (currentSessionId) {
++      ensureTab(currentSessionId, currentRunMemberIds);
++      // Keep a tab for every opened session, not one reused preview, so the tab keys reach them all.
++      pinTab(currentSessionId);
++    }
++  }, [currentRunMemberIds, currentSessionDirectory, currentSessionId, draftDirectory, draftIsChat, draftOpen, draftProjectPath, ensureTab, enterScope, perWorkspace, pinTab, sessionsLoaded]);
+ 
+   const sessionsById = React.useMemo(() => {
+     const map = new Map<string, Session>();
+diff --git a/packages/ui/src/hooks/keyboard-shortcut-dom.test.ts b/packages/ui/src/hooks/keyboard-shortcut-dom.test.ts
+index 8294af1..5b40424 100644
+--- a/packages/ui/src/hooks/keyboard-shortcut-dom.test.ts
++++ b/packages/ui/src/hooks/keyboard-shortcut-dom.test.ts
+@@ -1,7 +1,7 @@
+ import { expect, test } from 'bun:test';
+ import { Window } from 'happy-dom';
+ 
+-import { canUseDigitShortcut, hasOpenDropdown, isEditableEventTarget, shouldStopDropdownImeEscape, typesOutsidePrefixField } from './keyboard-shortcut-dom';
++import { canUseDigitShortcut, cutsSelection, hasOpenDropdown, isEditableEventTarget, shouldStopDropdownImeEscape, typesOutsidePrefixField } from './keyboard-shortcut-dom';
+ 
+ const domWindow = new Window();
+ Object.assign(globalThis, {
+@@ -128,3 +128,20 @@ test('a plain key in another editable leaves the prefix, unless the field of the
+   palette.remove();
+   expect(typesOutsidePrefixField(typed(), palette)).toBe(false);
+ });
++
++test('Ctrl+X cuts only while editable text is selected', () => {
++  const input = document.createElement('textarea');
++  input.value = 'some text';
++  document.body.append(input);
++  const press = (init: KeyboardEventInit) => {
++    const event = new KeyboardEvent('keydown', init);
++    Object.defineProperty(event, 'target', { value: input });
++    return event;
++  };
++
++  input.setSelectionRange(2, 2);
++  expect(cutsSelection(press({ key: 'x', ctrlKey: true }))).toBe(false);
++  input.setSelectionRange(0, 4);
++  expect(cutsSelection(press({ key: 'x', ctrlKey: true }))).toBe(true);
++  expect(cutsSelection(press({ key: 'k', ctrlKey: true }))).toBe(false);
++});
+diff --git a/packages/ui/src/hooks/keyboard-shortcut-dom.ts b/packages/ui/src/hooks/keyboard-shortcut-dom.ts
+index da4c7dd..bdb1917 100644
+--- a/packages/ui/src/hooks/keyboard-shortcut-dom.ts
++++ b/packages/ui/src/hooks/keyboard-shortcut-dom.ts
+@@ -35,6 +35,16 @@ export function canUseDigitShortcut(event: KeyboardEvent): boolean {
+   return (event.metaKey || event.ctrlKey) && !event.getModifierState('AltGraph');
+ }
+ 
++export function cutsSelection(event: KeyboardEvent): boolean {
++  if (event.key.toLowerCase() !== 'x' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false;
++  const { target } = event;
++  if (!isEditableEventTarget(target)) return false;
++  if (target instanceof HTMLElement && 'selectionStart' in target && 'selectionEnd' in target) {
++    return target.selectionStart !== target.selectionEnd;
++  }
++  return document.getSelection()?.isCollapsed === false;
++}
++
+ export function typesOutsidePrefixField(event: KeyboardEvent, prefixTarget: EventTarget | null): boolean {
+   if (event.ctrlKey || event.metaKey || event.altKey || !isEditableEventTarget(event.target)) return false;
+   if (prefixTarget === event.target) return false;
+diff --git a/packages/ui/src/hooks/useKeyboardShortcuts.ts b/packages/ui/src/hooks/useKeyboardShortcuts.ts
+index 5f593d5..8344513 100644
+--- a/packages/ui/src/hooks/useKeyboardShortcuts.ts
++++ b/packages/ui/src/hooks/useKeyboardShortcuts.ts
+@@ -65,7 +65,7 @@ import { getNextFavoriteModel } from '@/lib/modelRefs';
+ import { dispatchPromptHistorySearch } from '@/components/chat/composer/state/promptHistorySearchRoute';
+ import { isLinuxPlatform } from '@/lib/platform';
+ import { openOrToggleLeadDraft } from '@/sync/session-lead';
+-import { canUseDigitShortcut, hasActiveBtwComposer, hasOpenDropdown, isEditableEventTarget, typesOutsidePrefixField, shouldStopDropdownImeEscape } from './keyboard-shortcut-dom';
++import { canUseDigitShortcut, cutsSelection, hasActiveBtwComposer, hasOpenDropdown, isEditableEventTarget, typesOutsidePrefixField, shouldStopDropdownImeEscape } from './keyboard-shortcut-dom';
+ 
+ const dropdownTargetSelector = [
+   '[data-slot="dropdown-menu-content"]', '[data-slot="select-content"]', '[role="combobox"]',
+@@ -119,6 +119,7 @@ export const useKeyboardShortcuts = () => {
+   if (!dispatcherRef.current) {
+     dispatcherRef.current = new ShortcutDispatcher({
+       registry: shortcutRegistry,
++      canStartSequence: (event) => !cutsSelection(event),
+       getBinding: (actionId) => getEffectiveShortcutCombo(
+         actionId,
+         useUIStore.getState().shortcutOverrides,
+@@ -559,17 +560,18 @@ export const useKeyboardShortcuts = () => {
+       }
+ 
+       const sessionTabDigit = rawDigit !== null && rawDigit !== '0' ? Number(rawDigit) : null;
++      // Alt+digit types nothing on Linux, so it can switch tabs from the composer too.
++      const isLinuxAltDigit = isLinuxPlatform() && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+       if (
+         sessionTabDigit !== null
+         && !event.repeat
+         && !isVSCodeRuntime()
+-        && canUseDigitShortcut(event)
+         && useUIStore.getState().sessionTabsEnabled
+-        && eventMatchesShortcutPrefix(
++        && (isLinuxAltDigit || (canUseDigitShortcut(event) && eventMatchesShortcutPrefix(
+           event,
+           getEffectiveShortcutPrefix('switch_session_tab', useUIStore.getState().shortcutOverrides),
+           heldKeysRef.current,
+-        )
++        )))
+         && activateSessionTabByIndex(sessionTabDigit - 1)
+       ) {
+         event.preventDefault();
+diff --git a/packages/ui/src/lib/i18n/messages/en.settings.ts b/packages/ui/src/lib/i18n/messages/en.settings.ts
+index 32e110d..e7b6196 100644
+--- a/packages/ui/src/lib/i18n/messages/en.settings.ts
++++ b/packages/ui/src/lib/i18n/messages/en.settings.ts
+@@ -1580,6 +1580,7 @@ export const settingsDict = {
+   'settings.openchamber.keyboardShortcuts.action.cycle_favorite_model_backward.label': 'Cycle favorite model backward',
+   'settings.openchamber.keyboardShortcuts.action.open_model_selector.label': 'Open model selector',
+   'settings.openchamber.keyboardShortcuts.action.expand_input.label': 'Expand input',
++  'settings.openchamber.keyboardShortcuts.action.edit_prompt_externally.label': 'Edit prompt in $EDITOR',
+   'settings.openchamber.keyboardShortcuts.action.open_timeline_dialog.label': 'Open conversation timeline',
+   'settings.openchamber.keyboardShortcuts.action.toggle_prompt_navigator.label': 'Toggle prompt navigator',
+   'settings.openchamber.keyboardShortcuts.warning.contextualPrefix': 'This sequence shares a contextual prefix with {action}. That action takes priority while its context is active.',
+diff --git a/packages/ui/src/lib/shortcuts/config.ts b/packages/ui/src/lib/shortcuts/config.ts
+index 3581f81..6089663 100644
+--- a/packages/ui/src/lib/shortcuts/config.ts
++++ b/packages/ui/src/lib/shortcuts/config.ts
+@@ -152,6 +152,12 @@ const SHORTCUT_GROUPS = {
+       customizable: true,
+       settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.expand_input.label',
+     },
++    {
++      id: 'edit_prompt_externally',
++      defaultBinding: 'mod+x e',
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.edit_prompt_externally.label',
++    },
+     {
+       id: 'toggle_dictation',
+       defaultBinding: 'mod+alt+v',

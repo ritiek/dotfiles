@@ -1,0 +1,95 @@
+# OpenChamber, with the keys and settings of our OpenCode TUI (see modules/home/opencode).
+{ config, inputs, lib, pkgs, ... }:
+let
+  # Ctrl+X E edits the prompt in $EDITOR in a Ghostty window, Ctrl+X still cuts a selection, every
+  # opened session keeps a tab, and Alt+1-9 switches tabs while typing.
+  patched = pkg: pkg.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./prompt-editor.patch ];
+  });
+  openchamber = inputs.openchamber.packages.${pkgs.stdenv.hostPlatform.system}.openchamber-desktop;
+
+  # "mod" is Ctrl. An id removed from here keeps its key until it's reset in the app.
+  shortcuts = {
+    open_model_selector = "mod+x m";
+    new_chat = "mod+x n";
+    open_session_list = "mod+x l";
+    toggle_sidebar = "mod+x b";
+    open_timeline_dialog = "mod+x g";
+    close_session_tab = "mod+x w";
+    cycle_thinking_variant = "mod+t";
+    switch_session_next = "alt+j";
+    switch_session_previous = "alt+k";
+    # Niri takes the default Ctrl+] for the emoji picker.
+    session_history_back = "alt+[";
+    session_history_forward = "alt+]";
+    cycle_favorite_model_forward = "f2";
+    cycle_favorite_model_backward = "shift+f2";
+  };
+  # What differs from OpenChamber's defaults. These win at every rebuild, so changing one of them
+  # in the app only lasts until the next; everything else is still changed and saved in the app.
+  preferences = {
+    sessionTabsEnabled = true;
+    darkThemeId = "cursor-dark";
+    fileEditorKeymap = "vim";
+    chatWidth = "full";
+
+    enterToSend = true;
+    enterToSendConfigured = true;
+    followUpBehavior = "steer";
+    keepModelOnAgentSwitch = true;
+    selectionQuickReplies = [ { icon = "thumb-up"; prompt = "Sounds good"; } ];
+
+    collapsibleThinkingBlocks = false;
+    expandReasoningWhileStreaming = true;
+    expandAllSteps = true;
+    keepStepNotes = true;
+    showTurnChangedFiles = true;
+
+    nativeNotificationsEnabled = true;
+    notificationMode = "always";
+    imageExportTarget = "both";
+    usageSelectedModels.claude = [ "Fable" ];
+  };
+  settings = {
+    permissionDefaultMode = "auto";
+    agentNotifyToolEnabled = true;
+    agentTerminalToolEnabled = true;
+    agentWorkflowToolEnabled = true;
+    agentWorkflowAutoApprove = true;
+    desktopMinimizeToTrayEnabled = true;
+    # Updates come from the flake.
+    desktopAutoUpdateEnabled = false;
+  };
+in
+{
+  home.packages = [
+    (patched (openchamber.override {
+      openchamberCore = patched openchamber.openchamberCore;
+      # Our wrapped opencode, which exports the API keys.
+      opencodeCli = config.programs.opencode.package;
+    }))
+  ];
+
+  # OpenChamber also writes these files, so merge into them instead of symlinking. It creates them
+  # on its first start, so a new machine gets these on the rebuild after that.
+  home.activation.openchamber-settings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    merge() {
+      f="${config.home.homeDirectory}/.config/openchamber/$1"
+      shift
+      [ -s "$f" ] || return 0
+      tmp=$(mktemp "$f.XXXXXX")
+      ${pkgs.jq}/bin/jq "$@" "$f" > "$tmp" && mv -f "$tmp" "$f"
+      rm -f "$tmp"
+    }
+    merge settings.json --argjson settings ${lib.escapeShellArg (builtins.toJSON settings)} '. + $settings'
+    # Replacing the whole entry also drops the per-device value the app saves for some of them.
+    merge preferences.json --argjson now "$(date +%s%3N)" \
+      --argjson shortcuts ${lib.escapeShellArg (builtins.toJSON shortcuts)} \
+      --argjson preferences ${lib.escapeShellArg (builtins.toJSON preferences)} '
+        (.fields.shortcutOverrides.value // {}) as $old
+        | reduce ($preferences + {shortcutOverrides: ($old + $shortcuts)} | to_entries[]) as $e (.;
+            if (.fields[$e.key] | del(.updatedAt)) == {value: $e.value} then .
+            else .fields[$e.key] = {value: $e.value, updatedAt: $now} end)
+      '
+  '';
+}
