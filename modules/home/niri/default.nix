@@ -98,9 +98,9 @@ let
       source = "wallpaper";
       wallpaper_scheme = "m3-content";
     };
-    # Keep the shell off the ScreenPad (HDMI-A-2); toasts/OSD only take an allowlist.
+    # Keep the shell off the ScreenPad (HDMI-A-2); toasts only take an allowlist.
     notification = { layer = "overlay"; monitors = [ "eDP-1" "HDMI-A-1" ]; };
-    osd.monitors = [ "eDP-1" "HDMI-A-1" ];
+    osd.follow_focused_output = true;
     bar.default = {
       monitor."HDMI-A-2".enabled = false;
       widget_spacing = 10; # default 6
