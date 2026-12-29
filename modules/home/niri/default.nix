@@ -98,11 +98,10 @@ let
       source = "wallpaper";
       wallpaper_scheme = "m3-content";
     };
-    # Keep the shell off the ScreenPad (HDMI-A-2); toasts only take an allowlist.
-    notification = { layer = "overlay"; monitors = [ "eDP-1" "HDMI-A-1" ]; };
+    notification = { layer = "overlay"; follow_focused_output = true; };
     osd.follow_focused_output = true;
     bar.default = {
-      monitor."HDMI-A-2".enabled = false;
+      monitor."HDMI-A-2".enabled = false; # ScreenPad
       widget_spacing = 10; # default 6
       # Now-playing in the center; clock between brightness and battery.
       # Lists replace Noctalia's defaults wholesale, so the full right side is restated.
