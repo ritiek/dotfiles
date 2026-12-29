@@ -25,6 +25,21 @@ in
   nixpkgs.hostPlatform = "aarch64-linux";
   hardware.asahi.enable = true;
 
+  # rofi-pulse-select (Ctrl+M) moves every stream, including the speaker and mic DSP's own.
+  # WirePlumber then destroys the DSP, leaving no speakers until it is restarted.
+  nixpkgs.overlays = [
+    (_: prev: {
+      asahi-audio = prev.asahi-audio.overrideAttrs (old: {
+        postInstall = (old.postInstall or "") + ''
+          find $out/share/asahi-audio -name '*.json' -exec sed -i \
+            's/"node.dont-fallback": "true",/& "node.dont-move": "true",/' {} +
+          grep -q node.dont-move $out/share/asahi-audio/j413/graph.json
+          grep -q node.dont-move $out/share/asahi-audio/j413/mic.json
+        '';
+      });
+    })
+  ];
+
   # Asahi's experimental branch for monitors over USB-C, only on the left-front port.
   # Not a specialisation: the device tree that enables it is in boot.bin, which every
   # boot entry shares.

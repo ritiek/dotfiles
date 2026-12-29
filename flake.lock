@@ -1669,11 +1669,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795604900,
-        "narHash": "sha256-WPwhgHgARkbEoTNdXpTO1N5RiZhcsdMZOvWyAZCSiG4=",
+        "lastModified": 1798545915,
+        "narHash": "sha256-/Ll/2rabllC5S6fcXtg022BXM85fIggRecaWXInJ9fs=",
         "owner": "ritiek",
         "repo": "opencode-prefix-editor",
-        "rev": "fb41bea4567a73f31ee9db7ea83be813fbadb79b",
+        "rev": "db917e288ac3ea6c9a7e6738f6b37a4ff366030c",
         "type": "github"
       },
       "original": {
