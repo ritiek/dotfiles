@@ -1616,6 +1616,52 @@
         "type": "github"
       }
     },
+    "openchamber": {
+      "inputs": {
+        "bun2nix": [
+          "bun2nix"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "opencode": "opencode"
+      },
+      "locked": {
+        "lastModified": 1798112373,
+        "narHash": "sha256-QozZ5d4SxcQTkuHx8IwdhbStk6jutNHgyhIpOmPydgI=",
+        "owner": "openchamber",
+        "repo": "openchamber",
+        "rev": "8b3079b45478bfd76d7d370b6588a8dcf0f2aa54",
+        "type": "github"
+      },
+      "original": {
+        "owner": "openchamber",
+        "ref": "v2.12.0",
+        "repo": "openchamber",
+        "type": "github"
+      }
+    },
+    "opencode": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797928588,
+        "narHash": "sha256-pkiPyOek0zTL6rzXarDC2mvJOozJckXx/H6IpHxELoc=",
+        "owner": "anomalyco",
+        "repo": "opencode",
+        "rev": "e78283a2217c8c7501c5b45a4687ab1781f8e8c2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "anomalyco",
+        "ref": "v2.6.7",
+        "repo": "opencode",
+        "type": "github"
+      }
+    },
     "opencode-prefix-editor": {
       "inputs": {
         "nixpkgs": [
@@ -1826,6 +1872,7 @@
         "nixpkgs-wayland": "nixpkgs-wayland",
         "notion-desktop": "notion-desktop",
         "nur": "nur",
+        "openchamber": "openchamber",
         "opencode-prefix-editor": "opencode-prefix-editor",
         "pi400kb-nix": "pi400kb-nix",
         "propnix": "propnix",

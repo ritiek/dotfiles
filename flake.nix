@@ -165,6 +165,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Desktop app for OpenCode. llm-agents only packages its web server.
+    # Pinned: 2.12.1 doesn't build, and its window can't log in to its own server, as
+    # nix/gui.nix runs bundle-main.mjs without --bundle-web-server. Unpin once it does.
+    openchamber = {
+      url = "github:openchamber/openchamber/v2.12.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.bun2nix.follows = "bun2nix";
+      inputs.opencode.inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";

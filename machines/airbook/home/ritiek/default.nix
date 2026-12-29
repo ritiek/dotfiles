@@ -170,6 +170,10 @@
             --replace-fail "text/markdown;text/x-r-markdown;" ""
         '';
       })
+      # With our wrapped opencode, which exports the API keys.
+      (inputs.openchamber.packages.${pkgs.stdenv.hostPlatform.system}.openchamber-desktop.override {
+        opencodeCli = config.programs.opencode.package;
+      })
       sqlcipher
       sqldiff
 
