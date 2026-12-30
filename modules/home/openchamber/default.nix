@@ -18,6 +18,8 @@ let
     open_timeline_dialog = "mod+x g";
     close_session_tab = "mod+x w";
     cycle_thinking_variant = "mod+t";
+    background_session_work = "mod+b";
+    rename_current_session = "mod+r";
     switch_session_next = "alt+j";
     switch_session_previous = "alt+k";
     # Niri takes the default Ctrl+] for the emoji picker.
