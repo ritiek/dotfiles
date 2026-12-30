@@ -366,10 +366,20 @@ index 0000000..131a043
 +    );
 +}
 diff --git a/packages/ui/src/components/layout/SessionTabsStrip.tsx b/packages/ui/src/components/layout/SessionTabsStrip.tsx
-index 718fab9..dc6f578 100644
+index 718fab9..58a18a4 100644
 --- a/packages/ui/src/components/layout/SessionTabsStrip.tsx
 +++ b/packages/ui/src/components/layout/SessionTabsStrip.tsx
-@@ -307,8 +307,12 @@ export const SessionTabsStrip: React.FC<{
+@@ -37,7 +37,8 @@ import { useProjectsStore } from '@/stores/useProjectsStore';
+ import { useUIStore } from '@/stores/useUIStore';
+ import { getRuntimeKey } from '@/lib/runtime-switch';
+ import { sessionTabChatsScope, sessionTabScopeFor, sessionTabSeedFor } from '@/lib/sessionTabScope';
+-import { activateSessionTabByIndex, closeSessionTabAndActivateNeighbour } from '@/lib/sessionTabs';
++import { closeSessionTab } from '@/components/session/sidebar/sessions/sessionWorkToggle';
++import { activateSessionTabByIndex } from '@/lib/sessionTabs';
+ import { registerCloseTabTarget } from '@/lib/closeTabTarget';
+ import { isDesktopShell, isVSCodeRuntime } from '@/lib/desktop';
+ import { toggleSessionRead } from '@/components/session/sessionReadActions';
+@@ -307,8 +308,12 @@ export const SessionTabsStrip: React.FC<{
          useProjectsStore.getState().projects.map((project) => project.path),
        ));
      }
@@ -384,6 +394,56 @@ index 718fab9..dc6f578 100644
  
    const sessionsById = React.useMemo(() => {
      const map = new Map<string, Session>();
+@@ -330,7 +335,7 @@ export const SessionTabsStrip: React.FC<{
+   }, [setCurrentSession]);
+ 
+   const handleClose = React.useCallback((id: string) => {
+-    closeSessionTabAndActivateNeighbour(id);
++    closeSessionTab(id);
+   }, []);
+ 
+   const showDraftTab = !currentSessionId && draftOpen;
+@@ -352,7 +357,7 @@ export const SessionTabsStrip: React.FC<{
+     if (!hasClosableTab) return;
+     return registerCloseTabTarget(() => {
+       const id = useSessionUIStore.getState().currentSessionId;
+-      if (id) closeSessionTabAndActivateNeighbour(id);
++      if (id) closeSessionTab(id);
+       else activateSessionTabByIndex(-1);
+     }, { current: document.body });
+   }, [hasClosableTab]);
+diff --git a/packages/ui/src/components/session/sidebar/sessions/sessionWorkToggle.ts b/packages/ui/src/components/session/sidebar/sessions/sessionWorkToggle.ts
+index 6a1761e..39e53e1 100644
+--- a/packages/ui/src/components/session/sidebar/sessions/sessionWorkToggle.ts
++++ b/packages/ui/src/components/session/sidebar/sessions/sessionWorkToggle.ts
+@@ -1,7 +1,10 @@
+ import { toast } from '@/components/ui';
+-import type { useI18n } from '@/lib/i18n';
++import { formatMessage, useI18nStore, type useI18n } from '@/lib/i18n';
+ import type { Session } from '@/lib/opencode/model';
+-import { leaveFinishedSessions } from '@/lib/sessionTabs';
++import { closeSessionTabAndActivateNeighbour, leaveFinishedSessions } from '@/lib/sessionTabs';
++import { isSessionInWork } from '@/lib/sessionWorkMetadata';
++import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
++import { useUIStore } from '@/stores/useUIStore';
+ import { setSessionWorkState } from '@/sync/session-actions';
+ import { settleRunningOperatorChildren } from '@/sync/operator-children-done';
+ import { normalizePath } from '../utils';
+@@ -28,3 +31,14 @@ export const toggleSessionWork = async (
+     toast.error(t('sessions.sidebar.session.work.updateFailed'));
+   }
+ };
++
++/** Closes the session's tab. A session in work is marked done first, which closes its tab too. */
++export const closeSessionTab = (sessionId: string): void => {
++  const session = useGlobalSessionsStore.getState().activeSessions.find((entry) => entry.id === sessionId);
++  if (!session || !useUIStore.getState().sessionWorkEnabled || !isSessionInWork(session)) {
++    closeSessionTabAndActivateNeighbour(sessionId);
++    return;
++  }
++  void toggleSessionWork(sessionId, resolveGlobalSessionDirectory(session), [session],
++    (key, params) => formatMessage(useI18nStore.getState().dictionary, key, params));
++};
 diff --git a/packages/ui/src/hooks/keyboard-shortcut-dom.test.ts b/packages/ui/src/hooks/keyboard-shortcut-dom.test.ts
 index 8294af1..5b40424 100644
 --- a/packages/ui/src/hooks/keyboard-shortcut-dom.test.ts
@@ -439,20 +499,81 @@ index da4c7dd..bdb1917 100644
  export function typesOutsidePrefixField(event: KeyboardEvent, prefixTarget: EventTarget | null): boolean {
    if (event.ctrlKey || event.metaKey || event.altKey || !isEditableEventTarget(event.target)) return false;
    if (prefixTarget === event.target) return false;
+diff --git a/packages/ui/src/hooks/useKeyboardShortcuts.test.tsx b/packages/ui/src/hooks/useKeyboardShortcuts.test.tsx
+index 3f9044d..651e2a6 100644
+--- a/packages/ui/src/hooks/useKeyboardShortcuts.test.tsx
++++ b/packages/ui/src/hooks/useKeyboardShortcuts.test.tsx
+@@ -17,6 +17,9 @@ import { useDirectoryStore } from '@/stores/useDirectoryStore';
+ import { useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
+ import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
+ import { useInputStore } from '@/sync/input-store';
++import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
++import { useSessionTabsStore } from '@/stores/useSessionTabsStore';
++import type { Session } from '@/lib/opencode/model';
+ import { useSelectionStore } from '@/sync/selection-store';
+ import { useSessionUIStore } from '@/sync/session-ui-store';
+ import { SyncProvider } from '@/sync/sync-context';
+@@ -100,6 +103,36 @@ test('web terminal zoom handles configured shortcuts only while focused', async
+   }
+ });
+ 
++test('closing a session tab marks a session in work done and leaves other sessions alone', async () => {
++  const session = (id: string, metadata?: Session['metadata']): Session => ({
++    id, title: id, directory, projectID: 'project', metadata, time: { created: 1, updated: 1 },
++  } as Session);
++  const previousTabs = useUIStore.getState().sessionTabsEnabled;
++  try {
++    await withShortcutsMounted(async (requests) => {
++      useUIStore.setState({ sessionTabsEnabled: true, sessionWorkEnabled: true });
++      const activeSessions = [session('ses_plain'), session('ses_work', { openchamber: { work: { state: 'open' } } })];
++      useGlobalSessionsStore.setState({ activeSessions });
++      const close = async (id: string) => {
++        useSessionTabsStore.setState({ tabIds: ['ses_plain', 'ses_work'] });
++        await act(async () => useSessionUIStore.setState({ currentSessionId: id }));
++        requests.length = 0;
++        await act(async () => { shortcutRegistry.get('close_session_tab')?.(new KeyboardEvent('keydown')); });
++        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
++        return requests.filter((path) => path.includes('/session/ses_'));
++      };
++      expect(await close('ses_plain')).toEqual([]);
++      expect(useSessionTabsStore.getState().tabIds).toEqual(['ses_work']);
++      // Marking it done starts by reading it; this fake server then fails, so the tab stays.
++      expect(await close('ses_work')).toEqual(['/api/session/ses_work']);
++      expect(useSessionTabsStore.getState().tabIds).toContain('ses_work');
++    });
++  } finally {
++    useUIStore.setState({ sessionTabsEnabled: previousTabs });
++    useGlobalSessionsStore.setState({ activeSessions: [] });
++  }
++});
++
+ async function withShortcutsMounted(
+   run: (requests: string[], waitForRequest: (pathFragment: string) => Promise<void>) => Promise<void>,
+   settingsOnly = false,
 diff --git a/packages/ui/src/hooks/useKeyboardShortcuts.ts b/packages/ui/src/hooks/useKeyboardShortcuts.ts
-index 5f593d5..8344513 100644
+index 5f593d5..48dd544 100644
 --- a/packages/ui/src/hooks/useKeyboardShortcuts.ts
 +++ b/packages/ui/src/hooks/useKeyboardShortcuts.ts
-@@ -65,7 +65,7 @@ import { getNextFavoriteModel } from '@/lib/modelRefs';
+@@ -6,7 +6,7 @@ import { isTerminalAltGraphText } from '@/lib/ghostty/keyboardOwnership';
+ import { getTerminalFocusOwner, isTerminalEventTarget } from '@/lib/terminalFocus';
+ import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
+ import { useSessionUIStore } from '@/sync/session-ui-store';
+-import { activateAdjacentSessionTab, activateSessionTabByIndex, closeSessionTabAndActivateNeighbour } from '@/lib/sessionTabs';
++import { activateAdjacentSessionTab, activateSessionTabByIndex } from '@/lib/sessionTabs';
+ import { navigateSessionHistory } from '@/lib/sessionNavigationHistory';
+ import { useSelectionStore } from '@/sync/selection-store';
+ import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
+@@ -65,7 +65,8 @@ import { getNextFavoriteModel } from '@/lib/modelRefs';
  import { dispatchPromptHistorySearch } from '@/components/chat/composer/state/promptHistorySearchRoute';
  import { isLinuxPlatform } from '@/lib/platform';
  import { openOrToggleLeadDraft } from '@/sync/session-lead';
 -import { canUseDigitShortcut, hasActiveBtwComposer, hasOpenDropdown, isEditableEventTarget, typesOutsidePrefixField, shouldStopDropdownImeEscape } from './keyboard-shortcut-dom';
++import { closeSessionTab } from '@/components/session/sidebar/sessions/sessionWorkToggle';
 +import { canUseDigitShortcut, cutsSelection, hasActiveBtwComposer, hasOpenDropdown, isEditableEventTarget, typesOutsidePrefixField, shouldStopDropdownImeEscape } from './keyboard-shortcut-dom';
  
  const dropdownTargetSelector = [
    '[data-slot="dropdown-menu-content"]', '[data-slot="select-content"]', '[role="combobox"]',
-@@ -119,6 +119,7 @@ export const useKeyboardShortcuts = () => {
+@@ -119,6 +120,7 @@ export const useKeyboardShortcuts = () => {
    if (!dispatcherRef.current) {
      dispatcherRef.current = new ShortcutDispatcher({
        registry: shortcutRegistry,
@@ -460,7 +581,18 @@ index 5f593d5..8344513 100644
        getBinding: (actionId) => getEffectiveShortcutCombo(
          actionId,
          useUIStore.getState().shortcutOverrides,
-@@ -559,17 +560,18 @@ export const useKeyboardShortcuts = () => {
+@@ -209,9 +211,7 @@ export const useKeyboardShortcuts = () => {
+     session_history_forward: (event) => navigateSessionHistoryByShortcut(event, 1),
+     close_session_tab: () => {
+       if (isVSCodeRuntime() || !useUIStore.getState().sessionTabsEnabled) return false;
+-      if (currentSessionId) {
+-        closeSessionTabAndActivateNeighbour(currentSessionId);
+-      }
++      if (currentSessionId) closeSessionTab(currentSessionId);
+     },
+     new_chat: () => {
+       guardGuestPageLeave(() => {
+@@ -559,17 +559,18 @@ export const useKeyboardShortcuts = () => {
        }
  
        const sessionTabDigit = rawDigit !== null && rawDigit !== '0' ? Number(rawDigit) : null;

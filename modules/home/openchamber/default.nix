@@ -2,8 +2,8 @@
 { config, inputs, lib, pkgs, ... }:
 let
   # Ctrl+X E edits the prompt in $EDITOR in a Ghostty window and Ctrl+X Shift+E in the built-in
-  # editor, Ctrl+X A lists agents, Ctrl+X still cuts a selection, every opened session keeps a
-  # tab, and Alt+1-9 switches tabs while typing.
+  # editor, Ctrl+X A lists agents, Ctrl+X still cuts a selection, closing a tab also takes the session
+  # out of In work, every opened session keeps a tab, and Alt+1-9 switches tabs while typing.
   patched = pkg: pkg.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ./prompt-editor.patch ];
   });
