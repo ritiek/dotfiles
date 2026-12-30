@@ -3,9 +3,6 @@
 let
   host = lib.removeSuffix "-usb" hostName;
   connections = import ./connections.nix { hostName = host; inherit lib pkgs; };
-  # Other machines can connect to the app here, like to ./server.nix elsewhere. Its server keeps
-  # running when the app is closed, but only starts with it.
-  reachable = hostName == "mishy";
 
   # Adds what the OpenCode TUI has and OpenChamber lacks: Ctrl+X E edits the prompt in $EDITOR in a
   # Ghostty window (Shift+E: in the built-in editor), Ctrl+X A/U/R/C/Y/T, the terminal's editing
@@ -79,15 +76,16 @@ let
     desktopAutoUpdateEnabled = false;
     # Its own OpenCode, as the shared service gets none of OpenChamber's agent tools.
     useGlobalOpenCodeService = false;
-  } // lib.optionalAttrs reachable {
+    # The other laptop can connect to the app here, like to ./server.nix elsewhere. Its server keeps
+    # running when the app is closed, but only starts with it.
     desktopLanAccessEnabled = true;
     desktopLocalPort = 3050;
   };
 in
 {
-  sops.secrets = lib.genAttrs
-    ([ "openchamber.client_token" ] ++ lib.optional reachable "openchamber.ui_password")
-    (_: { sopsFile = ./../../../machines/${host}/home/${config.home.username}/openchamber/secrets.yaml; });
+  sops.secrets = lib.genAttrs [ "openchamber.client_token" "openchamber.ui_password" ] (_: {
+    sopsFile = ./../../../machines/${host}/home/${config.home.username}/openchamber/secrets.yaml;
+  });
 
   home.packages = [
     (patched (openchamber.override {
@@ -100,7 +98,7 @@ in
   # OpenChamber also writes these files, so merge into them instead of symlinking. It creates them
   # on its first start, so a new machine gets these on the rebuild after that.
   # Secrets added by the same switch only exist once reloadSystemd has restarted sops-nix.
-  home.activation.openchamber-settings = lib.hm.dag.entryAfter [ "writeBoundary" "reloadSystemd" ] (''
+  home.activation.openchamber-settings = lib.hm.dag.entryAfter [ "writeBoundary" "reloadSystemd" ] ''
     merge() {
       f="${config.home.homeDirectory}/.config/openchamber/$1"
       shift
@@ -120,9 +118,8 @@ in
             else .fields[$e.key] = {value: $e.value, updatedAt: $now} end)
       '
     ${connections.connect config.sops.secrets."openchamber.client_token".path}
-  '' + lib.optionalString reachable ''
     password=${config.sops.secrets."openchamber.ui_password".path}
     [ ! -r "$password" ] || merge settings.json --rawfile password "$password" '.desktopUiPassword = ($password | rtrimstr("\n"))'
     ${connections.accept}
-  '');
+  '';
 }

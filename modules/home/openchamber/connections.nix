@@ -1,7 +1,7 @@
 # Which machines the laptops' desktop apps connect to, without pairing them by hand.
 { hostName, lib, pkgs }:
 let
-  servers = [ "alcove" "keyberry" "mishy" "pilab" ];
+  servers = [ "airbook" "alcove" "keyberry" "mishy" "pilab" ];
   # SHA-256 of each laptop's token (openchamber.client_token in its secrets). Removing one here
   # revokes that laptop on every server.
   clients = {
