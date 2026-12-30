@@ -99,7 +99,8 @@ in
 
   # OpenChamber also writes these files, so merge into them instead of symlinking. It creates them
   # on its first start, so a new machine gets these on the rebuild after that.
-  home.activation.openchamber-settings = lib.hm.dag.entryAfter [ "writeBoundary" "sops-nix" ] (''
+  # Secrets added by the same switch only exist once reloadSystemd has restarted sops-nix.
+  home.activation.openchamber-settings = lib.hm.dag.entryAfter [ "writeBoundary" "reloadSystemd" ] (''
     merge() {
       f="${config.home.homeDirectory}/.config/openchamber/$1"
       shift
