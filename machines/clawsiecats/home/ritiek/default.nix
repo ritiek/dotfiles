@@ -13,6 +13,7 @@
     ./../../../../modules/home/btop.nix
     ./../../../../modules/home/ssh.nix
     ./../../../../modules/home/opencode
+    ./../../../../modules/home/openchamber/server.nix
     ./../../../../modules/home/direnv.nix
   ];
 
@@ -39,6 +40,7 @@
         ];
         directories = [
           ".ssh"
+          ".config/openchamber"
           # "ballistica-personal-release"
           {
             directory = "ballistica-personal-release";

@@ -14,6 +14,7 @@
     ./../../../../modules/home/ssh.nix
     ./../../../../modules/home/zen-browser.nix
     ./../../../../modules/home/opencode
+    ./../../../../modules/home/openchamber/server.nix
     ./../../../../modules/home/direnv.nix
     ./../../../../modules/home/rbw.nix
     ./../../../../scripts/home/spotify-adblock-pinned.nix

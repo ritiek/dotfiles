@@ -23,6 +23,7 @@
     ./../../../../modules/home/direnv.nix
     ./../../../../modules/home/lutris.nix
     ./../../../../modules/home/opencode
+    ./../../../../modules/home/openchamber/server.nix
   ];
 
   nixpkgs.config.allowUnfree = true;

@@ -81,6 +81,8 @@
   users = {
     users.ritiek = {
       isNormalUser = true;
+      # Starts OpenChamber (modules/home/openchamber/server.nix) at boot.
+      linger = true;
       hashedPasswordFile = config.sops.secrets."ritiek.hashedpassword".path;
       extraGroups = [
         "wheel"

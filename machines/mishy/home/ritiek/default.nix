@@ -42,6 +42,7 @@
     ./../../../../modules/home/feishin
     ./../../../../modules/home/sioyek.nix
     ./../../../../modules/home/opencode
+    ./../../../../modules/home/openchamber/server.nix
     # ./../../../../modules/home/pi.nix
     ./../../../../modules/home/direnv.nix
     ./../../../../modules/home/rbw.nix
