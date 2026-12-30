@@ -87,7 +87,7 @@ index 1fcc526..730a44c 100644
        const targetPath = typeof args.path === 'string' ? args.path.trim() : '';
        const appName = typeof args.app === 'string' ? args.app.trim() : '';
 diff --git a/packages/ui/src/components/chat/ChatInput.tsx b/packages/ui/src/components/chat/ChatInput.tsx
-index 4a8edec..8ab8673 100644
+index 4a8edec..7b9c043 100644
 --- a/packages/ui/src/components/chat/ChatInput.tsx
 +++ b/packages/ui/src/components/chat/ChatInput.tsx
 @@ -25,6 +25,8 @@ import { useComposerEditorActions } from './composer/input/useComposerEditorActi
@@ -115,7 +115,7 @@ index 4a8edec..8ab8673 100644
          dictationState, sessionScope, inlineContext, historySearchState, draftText, editorState, column,
          autocompleteState,
      });
-+    useComposerSessionKeys({ active, column, i18n, scrollToBottom, selection, sessionScope });
++    useComposerSessionKeys({ active, column, draftText, i18n, scrollToBottom, selection, sessionScope });
 +    const { inAppEdit, finishInAppEdit } = useComposerExternalEditor({ active, column, draftText, draftHistory, editorState, sessionScope });
      useComposerAttachmentCompatibility({ selection, sessionScope, column, inlineContext, draftText, i18n });
      const sessionLifecycle = useComposerSessionLifecycle({
@@ -372,14 +372,14 @@ index 0000000..6c1320e
 +}
 diff --git a/packages/ui/src/components/chat/composer/input/useComposerSessionKeys.ts b/packages/ui/src/components/chat/composer/input/useComposerSessionKeys.ts
 new file mode 100644
-index 0000000..7095009
+index 0000000..0e4c901
 --- /dev/null
 +++ b/packages/ui/src/components/chat/composer/input/useComposerSessionKeys.ts
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,81 @@
 +import { toast } from '@/components/ui';
 +import { useKeybinds } from '@/hooks/useKeybind';
 +import type { useI18n } from '@/lib/i18n';
-+import { flattenAssistantTextParts } from '@/lib/messages/messageText';
++import { flattenAssistantTextParts, flattenUserTextParts } from '@/lib/messages/messageText';
 +import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 +import { compactSession, waitForConnectionOrThrow } from '@/sync/session-actions';
 +import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -388,12 +388,14 @@ index 0000000..7095009
 +import type { ChatInputProps } from './chatInputProps';
 +import { createComposerSubmitErrorMessage } from './createComposerSubmitErrorMessage';
 +import type { useComposerColumn } from './useComposerColumn';
++import type { useComposerDraftText } from './useComposerDraftText';
 +import type { useComposerSelection } from './useComposerSelection';
 +import type { useComposerSessionScope } from './useComposerSessionScope';
 +
 +type Dependencies = {
 +    active: boolean;
 +    column: Pick<ReturnType<typeof useComposerColumn>, 'columnPinned'>;
++    draftText: Pick<ReturnType<typeof useComposerDraftText>, 'composerText' | 'setMessage'>;
 +    i18n: Pick<ReturnType<typeof useI18n>, 't'>;
 +    scrollToBottom: ChatInputProps['scrollToBottom'];
 +    selection: Pick<ReturnType<typeof useComposerSelection>, 'currentProviderId' | 'currentModelId' | 'currentVariant'>;
@@ -413,8 +415,11 @@ index 0000000..7095009
 +};
 +
 +/** Keys for what /undo, /redo and /compact do, and for copying the last answer. They leave the draft alone. */
-+export function useComposerSessionKeys({ active, column, i18n, scrollToBottom, selection, sessionScope }: Dependencies): void {
++export function useComposerSessionKeys({
++    active, column, draftText, i18n, scrollToBottom, selection, sessionScope,
++}: Dependencies): void {
 +    const { t } = i18n;
++    const { composerText, setMessage } = draftText;
 +    const { currentSessionId, currentDirectory, isBtwActive } = sessionScope;
 +    const { currentProviderId, currentModelId, currentVariant } = selection;
 +
@@ -431,7 +436,12 @@ index 0000000..7095009
 +            await useSessionUIStore.getState().handleSlashUndo(sessionId);
 +            scrollToBottom?.();
 +        }, t('chat.chatInput.toast.messageSendFailed')),
-+        redo_message: run(async (sessionId) => {
++        redo_message: run(async (sessionId, directory) => {
++            const draft = composerText.get().trim();
++            const isUndoneMessage = draft !== '' && getSyncMessages(sessionId, directory).some((message) => (
++                message.role === 'user' && flattenUserTextParts(getSyncParts(message.id, directory)).trim() === draft
++            ));
++            if (isUndoneMessage) setMessage('');
 +            await useSessionUIStore.getState().handleSlashRedo(sessionId);
 +            scrollToBottom?.();
 +        }, t('chat.chatInput.toast.messageSendFailed')),
@@ -1087,3 +1097,28 @@ index 3581f81..63e5aa8 100644
      {
        id: 'toggle_context_panel_expanded',
        defaultBinding: 'mod+shift+f',
+diff --git a/packages/ui/src/sync/session-ui-store.ts b/packages/ui/src/sync/session-ui-store.ts
+index fb9310e..ae77b17 100644
+--- a/packages/ui/src/sync/session-ui-store.ts
++++ b/packages/ui/src/sync/session-ui-store.ts
+@@ -94,6 +94,7 @@ import {
+   commitSessionRevert,
+   waitForPendingRevert,
+   refetchSessionMessages,
++  clearStagedRevert,
+   revertToMessage as revertToMessageAction,
+   forkFromMessage as forkFromMessageAction,
+   forkAfterMessage as forkAfterMessageAction,
+@@ -2092,8 +2093,10 @@ export const useSessionUIStore = create<SessionUIState>()((set, get) => ({
+     const revertIndex = revertedUserMessageIndex(messages, userMessages, revertToId)
+     const targetMessage = revertIndex >= 0 ? userMessages[revertIndex + 1] : undefined
+ 
+-    if (targetMessage) {
+-      await revertToMessageAction(sessionId, targetMessage.id, { refresh: true, redoFrom: revertToId })
++    if (revertIndex >= 0) {
++      // The newest message has none after it to undo from, so bringing it back clears the undo.
++      if (targetMessage) await revertToMessageAction(sessionId, targetMessage.id, { refresh: true, redoFrom: revertToId })
++      else await clearStagedRevert(sessionId)
+       const { toast } = await import("sonner")
+       const { useI18nStore, formatMessage } = await import("@/lib/i18n/store")
+       const { dictionary } = useI18nStore.getState()
