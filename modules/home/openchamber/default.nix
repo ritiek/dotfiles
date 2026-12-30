@@ -1,6 +1,12 @@
 # OpenChamber, with the keys and settings of our OpenCode TUI (see modules/home/opencode).
-{ config, inputs, lib, pkgs, ... }:
+{ config, hostName, inputs, lib, pkgs, ... }:
 let
+  host = lib.removeSuffix "-usb" hostName;
+  connections = import ./connections.nix { hostName = host; inherit lib pkgs; };
+  # Other machines can connect to the app here, like to ./server.nix elsewhere. Its server keeps
+  # running when the app is closed, but only starts with it.
+  reachable = hostName == "mishy";
+
   # Adds what the OpenCode TUI has and OpenChamber lacks: Ctrl+X E edits the prompt in $EDITOR in a
   # Ghostty window (Shift+E: in the built-in editor), Ctrl+X A/U/R/C/Y/T, the terminal's editing
   # keys, PageUp/PageDown from the prompt, Alt+1-9, reopening tabs and unread tabs. Also: Ctrl+X still
@@ -56,6 +62,11 @@ let
     notificationMode = "always";
     imageExportTarget = "both";
     usageSelectedModels.claude = [ "Fable" ];
+
+    stickyUserHeader = false;
+    allowPromptingSubagentSessions = true;
+    showOpenCodeUpdateNotifications = false;
+    sessionTabsPerWorkspace = false;
   };
   settings = {
     permissionDefaultMode = "auto";
@@ -66,9 +77,18 @@ let
     desktopMinimizeToTrayEnabled = true;
     # Updates come from the flake.
     desktopAutoUpdateEnabled = false;
+    # Its own OpenCode, as the shared service gets none of OpenChamber's agent tools.
+    useGlobalOpenCodeService = false;
+  } // lib.optionalAttrs reachable {
+    desktopLanAccessEnabled = true;
+    desktopLocalPort = 3050;
   };
 in
 {
+  sops.secrets = lib.genAttrs
+    ([ "openchamber.client_token" ] ++ lib.optional reachable "openchamber.ui_password")
+    (_: { sopsFile = ./../../../machines/${host}/home/${config.home.username}/openchamber/secrets.yaml; });
+
   home.packages = [
     (patched (openchamber.override {
       openchamberCore = patched openchamber.openchamberCore;
@@ -79,7 +99,7 @@ in
 
   # OpenChamber also writes these files, so merge into them instead of symlinking. It creates them
   # on its first start, so a new machine gets these on the rebuild after that.
-  home.activation.openchamber-settings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  home.activation.openchamber-settings = lib.hm.dag.entryAfter [ "writeBoundary" "sops-nix" ] (''
     merge() {
       f="${config.home.homeDirectory}/.config/openchamber/$1"
       shift
@@ -98,5 +118,10 @@ in
             if (.fields[$e.key] | del(.updatedAt)) == {value: $e.value} then .
             else .fields[$e.key] = {value: $e.value, updatedAt: $now} end)
       '
-  '';
+    ${connections.connect config.sops.secrets."openchamber.client_token".path}
+  '' + lib.optionalString reachable ''
+    password=${config.sops.secrets."openchamber.ui_password".path}
+    [ ! -r "$password" ] || merge settings.json --rawfile password "$password" '.desktopUiPassword = ($password | rtrimstr("\n"))'
+    ${connections.accept}
+  '');
 }

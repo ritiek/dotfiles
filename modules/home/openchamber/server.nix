@@ -1,8 +1,9 @@
 # OpenChamber's web server, for driving this machine's OpenCode from the desktop app (./default.nix)
-# on another one. The firewalls only let the tailnet reach it. Add it there with the link from:
-#   openchamber connect-url --kind hub --port 3050 --server http://<host>.lion-zebra.ts.net:3050
+# on another one. The firewalls only let the tailnet reach it. Add it to ./connections.nix.
 { config, hostName, inputs, lib, pkgs, ... }:
 let
+  connections = import ./connections.nix { inherit hostName lib pkgs; };
+
   openchamber = inputs.openchamber.packages.${pkgs.stdenv.hostPlatform.system}.openchamber.override {
     # Baseline on the CPUs without AVX2.
     inherit (pkgs) bun;
@@ -23,7 +24,7 @@ let
 in
 {
   sops.secrets."openchamber.ui_password".sopsFile =
-    ./../../../machines/${lib.removeSuffix "-usb" hostName}/home/${config.home.username}/openchamber/secrets.yaml;
+    ./../../../machines/${hostName}/home/${config.home.username}/openchamber/secrets.yaml;
 
   home.packages = [ openchamber ];
 
@@ -34,7 +35,7 @@ in
     };
     Service = {
       Environment = "OPENCHAMBER_UI_PASSWORD_FILE=${config.sops.secrets."openchamber.ui_password".path}";
-      ExecStartPre = settings;
+      ExecStartPre = [ settings connections.accept ];
       ExecStart = "${lib.getExe openchamber} serve --host 0.0.0.0 --port 3050 --foreground";
       Restart = "on-failure";
       RestartSec = 5;
