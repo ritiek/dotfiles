@@ -394,6 +394,7 @@ output "eDP-1" {
 
 // USB-C monitor (1920x1080), above the laptop.
 output "DP-1" {
+    mode "1920x1080@100"
     position x=0 y=-1080
 }
 '' else ''
