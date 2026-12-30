@@ -6,7 +6,7 @@ in
   programs.zsh = {
     enable = true;
     profileExtra = ''
-        export WAYLAND_DISPLAY=${lib.attrByPath ["environment" "sessionVariables" "WAYLAND_DISPLAY"] "" osConfig}
+        [[ "$DISPLAY" == localhost:* ]] || export WAYLAND_DISPLAY=${lib.attrByPath ["environment" "sessionVariables" "WAYLAND_DISPLAY"] "" osConfig}
         # eval $(keychain --eval --quiet --noask)
     '';
     initContent = ''
@@ -231,6 +231,12 @@ in
         ${pkgs.any-nix-shell}/bin/any-nix-shell zsh --info-right | source /dev/stdin
       '';
       envExtra = ''
+        # Under `ssh -X/-Y`, these make apps ignore the forwarded display (Spotify's
+        # wrapper even unsets DISPLAY). `ssh host cmd` reads no other user file.
+        if [[ "$DISPLAY" == localhost:* ]]; then
+          unset WAYLAND_DISPLAY NIXOS_OZONE_WL
+        fi
+
         # the default umask is set in /etc/profile; for setting the umask
         # for ssh logins, install and configure the libpam-umask package.
         #umask 022
