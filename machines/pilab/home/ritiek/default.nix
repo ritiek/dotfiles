@@ -197,6 +197,7 @@ in
     ./../../../../modules/home/btop.nix
     ./../../../../modules/home/ssh.nix
     ./../../../../modules/home/opencode
+    ./../../../../modules/home/openchamber/server.nix
     ./../../../../modules/home/direnv.nix
     ./../../../../modules/home/rbw.nix
     ./../../../../modules/home/meshtastic.nix

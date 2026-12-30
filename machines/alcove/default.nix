@@ -48,6 +48,8 @@
 
     users.ritiek = {
       isNormalUser = true;
+      # Starts OpenChamber (modules/home/openchamber/server.nix) at boot.
+      linger = true;
       password = "ff";
       extraGroups = [
         "wheel"

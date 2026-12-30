@@ -31,6 +31,7 @@
     # ./../../../../modules/home/glava
     # ./../../../../modules/home/sioyek.nix
     ./../../../../modules/home/opencode
+    ./../../../../modules/home/openchamber/server.nix
     ./../../../../modules/home/direnv.nix
     ./../../../../scripts/home/immich-env.nix
    ];
