@@ -10,8 +10,6 @@
     ./../../../../modules/home/shpool.nix
     ./../../../../modules/home/btop.nix
     ./../../../../modules/home/ssh.nix
-    ./../../../../modules/home/opencode
-    ./../../../../modules/home/openchamber/server.nix
     ./../../../../modules/home/direnv.nix
   ];
 

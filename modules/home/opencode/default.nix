@@ -30,7 +30,7 @@ let
   searxDomain = "clawsiecats.omg.lol";
 
   # Machines that use baseline bun and cannot build context7-mcp due to FOD
-  baseline-bun-machines = [ "rig" "clawsiecats" ];
+  baseline-bun-machines = [ "rig" ];
 
   # Cloud CDP proxy: tunnels nodriver's local CDP connections to Lightpanda cloud.
   # Real Chrome backend -- no lightpanda CDP quirk workarounds needed.
