@@ -1,9 +1,10 @@
 # OpenChamber, with the keys and settings of our OpenCode TUI (see modules/home/opencode).
 { config, inputs, lib, pkgs, ... }:
 let
-  # Ctrl+X E edits the prompt in $EDITOR in a Ghostty window and Ctrl+X Shift+E in the built-in
-  # editor, Ctrl+X A lists agents, Ctrl+X still cuts a selection, closing a tab also takes the session
-  # out of In work, every opened session keeps a tab, and Alt+1-9 switches tabs while typing.
+  # Adds what the OpenCode TUI has and OpenChamber lacks: Ctrl+X E edits the prompt in $EDITOR in a
+  # Ghostty window (Shift+E: in the built-in editor), Ctrl+X A/U/R/C/Y/T, the terminal's editing
+  # keys, PageUp/PageDown from the prompt, Alt+1-9, reopening tabs and unread tabs. Also: Ctrl+X still
+  # cuts a selection, every opened session keeps a tab, and closing one takes it out of In work.
   patched = pkg: pkg.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ./prompt-editor.patch ];
   });
@@ -22,6 +23,9 @@ let
     rename_current_session = "mod+r";
     switch_session_next = "alt+j";
     switch_session_previous = "alt+k";
+    next_unread_session = "alt+shift+arrowdown";
+    previous_unread_session = "alt+shift+arrowup";
+    reopen_session_tab = "mod+shift+t";
     # Niri takes the default Ctrl+] for the emoji picker.
     session_history_back = "alt+[";
     session_history_forward = "alt+]";

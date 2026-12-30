@@ -87,7 +87,7 @@ index 1fcc526..730a44c 100644
        const targetPath = typeof args.path === 'string' ? args.path.trim() : '';
        const appName = typeof args.app === 'string' ? args.app.trim() : '';
 diff --git a/packages/ui/src/components/chat/ChatInput.tsx b/packages/ui/src/components/chat/ChatInput.tsx
-index 4a8edec..077e77f 100644
+index 4a8edec..8ab8673 100644
 --- a/packages/ui/src/components/chat/ChatInput.tsx
 +++ b/packages/ui/src/components/chat/ChatInput.tsx
 @@ -25,6 +25,8 @@ import { useComposerEditorActions } from './composer/input/useComposerEditorActi
@@ -99,8 +99,11 @@ index 4a8edec..077e77f 100644
  import { useComposerExternalSubmits } from './composer/input/useComposerExternalSubmits';
  import { useComposerFileDrop } from './composer/input/useComposerFileDrop';
  import { useComposerFileIntake } from './composer/input/useComposerFileIntake';
-@@ -62,6 +64,8 @@ import { useComposerSending } from './composer/input/useComposerSending';
+@@ -60,8 +62,11 @@ import { useComposerSendActions } from './composer/input/useComposerSendActions'
+ import { useComposerSendAvailability } from './composer/input/useComposerSendAvailability';
+ import { useComposerSending } from './composer/input/useComposerSending';
  import { useComposerSessionLifecycle } from './composer/input/useComposerSessionLifecycle';
++import { useComposerSessionKeys } from './composer/input/useComposerSessionKeys';
  import { useComposerSessionScope } from './composer/input/useComposerSessionScope';
  
 +const PromptEditorDialog = lazyWithChunkRecovery(() => import('./composer/ui/PromptEditorDialog'));
@@ -108,15 +111,16 @@ index 4a8edec..077e77f 100644
  const ChatInputComponent: React.FC<ChatInputProps> = ({
      onOpenSettings, scrollToBottom, active = true, draftPresentationExiting = false,
  }) => {
-@@ -109,6 +113,7 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
+@@ -109,6 +114,8 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
          dictationState, sessionScope, inlineContext, historySearchState, draftText, editorState, column,
          autocompleteState,
      });
++    useComposerSessionKeys({ active, column, i18n, scrollToBottom, selection, sessionScope });
 +    const { inAppEdit, finishInAppEdit } = useComposerExternalEditor({ active, column, draftText, draftHistory, editorState, sessionScope });
      useComposerAttachmentCompatibility({ selection, sessionScope, column, inlineContext, draftText, i18n });
      const sessionLifecycle = useComposerSessionLifecycle({
          sessionScope, draftHistory, column, editorState, mobilePanels, draftText, preferences,
-@@ -223,6 +228,11 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
+@@ -223,6 +230,11 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
                  sessionScope, reviewFlow, attachmentPreview, preferences, referenceActions, filePicker,
                  mobilePanels, i18n, draftTarget,
              })}
@@ -162,6 +166,84 @@ index 57a950a..c3fa0fc 100644
                  }
                  event.stopPropagation();
              };
+diff --git a/packages/ui/src/components/chat/composer/editor/ComposerEditor.tsx b/packages/ui/src/components/chat/composer/editor/ComposerEditor.tsx
+index 9c783a1..c379b2a 100644
+--- a/packages/ui/src/components/chat/composer/editor/ComposerEditor.tsx
++++ b/packages/ui/src/components/chat/composer/editor/ComposerEditor.tsx
+@@ -1,6 +1,9 @@
+ 
+ import React from 'react';
+-import { history, historyKeymap, insertNewline, standardKeymap } from '@codemirror/commands';
++import {
++    cursorGroupLeft, cursorGroupRight, cursorLineEnd, deleteCharForward, deleteGroupBackward, deleteGroupForward,
++    deleteToLineStart, history, historyKeymap, insertNewline, standardKeymap,
++} from '@codemirror/commands';
+ import { Annotation, Compartment, EditorState, Prec, StateEffect, StateField, type ChangeDesc, type ChangeSet, type Extension } from '@codemirror/state';
+ import {
+     EditorView,
+@@ -34,6 +37,17 @@ export interface ComposerSelection {
+     end: number;
+ }
+ 
++// The terminal's editing keys. Each is taken even with nothing to do, or Ctrl+W would reach the menu and close the tab.
++const terminalEditingKeys: KeyBinding[] = ([
++    ['Ctrl-w', deleteGroupBackward],
++    ['Ctrl-u', deleteToLineStart],
++    ['Ctrl-e', cursorLineEnd],
++    ['Ctrl-d', deleteCharForward],
++    ['Alt-b', cursorGroupLeft],
++    ['Alt-f', cursorGroupRight],
++    ['Alt-d', deleteGroupForward],
++] as const).map(([key, command]) => ({ key, run: (view) => { command(view); return true; } }));
++
+ export type PendingInput = 'none' | 'read' | 'gone';
+ 
+ export interface ComposerChange {
+@@ -312,10 +326,12 @@ export const ComposerEditor = React.memo(React.forwardRef<ComposerEditorHandle,
+                         handlersRef.current.scriptAwareWords ? scriptAwareWordGestures : [],
+                         keymap.of([
+                             { key: 'Alt-Enter', run: insertNewline },
++                            ...terminalEditingKeys,
+                             // external: https://code.haverbeke.berlin/codemirror/view/src/tag/6.43.15/src/input.ts Native page movement can scroll hidden-overflow ancestors when a boundary command yields.
+                             ...standardKeymap.map((binding) =>
+                                 binding.key === 'PageUp' || binding.key === 'PageDown'
+-                                    ? { ...binding, preventDefault: true }
++                                    // Without Shift these scroll the chat, see scrollChatByKey.
++                                    ? { ...binding, run: undefined, preventDefault: true }
+                                     : binding),
+                             ...historyKeymap,
+                         ]),
+diff --git a/packages/ui/src/components/chat/composer/editor/__tests__/pageNavigation.integration.test.tsx b/packages/ui/src/components/chat/composer/editor/__tests__/pageNavigation.integration.test.tsx
+index 2d5611b..b9ef50b 100644
+--- a/packages/ui/src/components/chat/composer/editor/__tests__/pageNavigation.integration.test.tsx
++++ b/packages/ui/src/components/chat/composer/editor/__tests__/pageNavigation.integration.test.tsx
+@@ -71,4 +71,26 @@ describe('composer page navigation at document boundaries', () => {
+             }
+         }
+     }
++
++    const editingKeys: [string, KeyboardEventInit, string][] = [
++        ['Ctrl+W', { key: 'w', ctrlKey: true }, 'one  three'],
++        ['Ctrl+U', { key: 'u', ctrlKey: true }, ' three'],
++        ['Ctrl+D', { key: 'd', ctrlKey: true }, 'one twothree'],
++        ['Alt+D', { key: 'd', altKey: true }, 'one two'],
++    ];
++    for (const [name, init, expected] of editingKeys) {
++        test(`${name} edits like a terminal, and is taken in an empty prompt too`, async () => {
++            const content = browser.document.querySelector('.cm-content');
++            if (!content) throw new Error('Composer not mounted');
++            const press = async () => {
++                const event = new browser.KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true } as never);
++                await act(async () => { content.dispatchEvent(event); });
++                return event.defaultPrevented;
++            };
++            expect(await press()).toBe(true);
++            await act(async () => { editor.current?.insertText('one two three'); editor.current?.setSelection(7); });
++            expect(await press()).toBe(true);
++            expect(editor.current?.getValue()).toBe(expected);
++        });
++    }
+ });
 diff --git a/packages/ui/src/components/chat/composer/input/useComposerDraftHistory.ts b/packages/ui/src/components/chat/composer/input/useComposerDraftHistory.ts
 index 7508482..3faec15 100644
 --- a/packages/ui/src/components/chat/composer/input/useComposerDraftHistory.ts
@@ -288,6 +370,83 @@ index 0000000..6c1320e
 +
 +    return { inAppEdit, finishInAppEdit };
 +}
+diff --git a/packages/ui/src/components/chat/composer/input/useComposerSessionKeys.ts b/packages/ui/src/components/chat/composer/input/useComposerSessionKeys.ts
+new file mode 100644
+index 0000000..7095009
+--- /dev/null
++++ b/packages/ui/src/components/chat/composer/input/useComposerSessionKeys.ts
+@@ -0,0 +1,71 @@
++import { toast } from '@/components/ui';
++import { useKeybinds } from '@/hooks/useKeybind';
++import type { useI18n } from '@/lib/i18n';
++import { flattenAssistantTextParts } from '@/lib/messages/messageText';
++import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
++import { compactSession, waitForConnectionOrThrow } from '@/sync/session-actions';
++import { useSessionUIStore } from '@/sync/session-ui-store';
++import { getSyncMessages, getSyncParts } from '@/sync/sync-refs';
++import { copyAssistantText } from '../../message/copyAssistantText';
++import type { ChatInputProps } from './chatInputProps';
++import { createComposerSubmitErrorMessage } from './createComposerSubmitErrorMessage';
++import type { useComposerColumn } from './useComposerColumn';
++import type { useComposerSelection } from './useComposerSelection';
++import type { useComposerSessionScope } from './useComposerSessionScope';
++
++type Dependencies = {
++    active: boolean;
++    column: Pick<ReturnType<typeof useComposerColumn>, 'columnPinned'>;
++    i18n: Pick<ReturnType<typeof useI18n>, 't'>;
++    scrollToBottom: ChatInputProps['scrollToBottom'];
++    selection: Pick<ReturnType<typeof useComposerSelection>, 'currentProviderId' | 'currentModelId' | 'currentVariant'>;
++    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'currentSessionId' | 'currentDirectory' | 'isBtwActive'>;
++};
++
++const lastAnswer = (sessionId: string, directory: string | undefined): string => {
++    const messages = getSyncMessages(sessionId, directory);
++    const undoneFrom = useGlobalSessionsStore.getState().entityById.get(sessionId)?.revert?.messageID;
++    const end = messages.findIndex((message) => message.id === undoneFrom);
++    for (const message of messages.slice(0, end === -1 ? undefined : end).reverse()) {
++        if (message.role !== 'assistant') continue;
++        const text = flattenAssistantTextParts(getSyncParts(message.id, directory)).trim();
++        if (text) return text;
++    }
++    return '';
++};
++
++/** Keys for what /undo, /redo and /compact do, and for copying the last answer. They leave the draft alone. */
++export function useComposerSessionKeys({ active, column, i18n, scrollToBottom, selection, sessionScope }: Dependencies): void {
++    const { t } = i18n;
++    const { currentSessionId, currentDirectory, isBtwActive } = sessionScope;
++    const { currentProviderId, currentModelId, currentVariant } = selection;
++
++    const run = (action: (sessionId: string, directory: string | undefined) => Promise<void>, failed: string) => () => {
++        if (!active || column.columnPinned || isBtwActive || !currentSessionId) return false;
++        const directory = useSessionUIStore.getState().getDirectoryForSession(currentSessionId) || currentDirectory || undefined;
++        void action(currentSessionId, directory).catch((error) => {
++            toast.error(createComposerSubmitErrorMessage(t)(error, failed));
++        });
++    };
++
++    useKeybinds({
++        undo_message: run(async (sessionId) => {
++            await useSessionUIStore.getState().handleSlashUndo(sessionId);
++            scrollToBottom?.();
++        }, t('chat.chatInput.toast.messageSendFailed')),
++        redo_message: run(async (sessionId) => {
++            await useSessionUIStore.getState().handleSlashRedo(sessionId);
++            scrollToBottom?.();
++        }, t('chat.chatInput.toast.messageSendFailed')),
++        compact_session: run(async (sessionId, directory) => {
++            await waitForConnectionOrThrow();
++            await compactSession(sessionId, currentProviderId && currentModelId
++                ? { providerID: currentProviderId, modelID: currentModelId, variant: currentVariant }
++                : null, directory);
++        }, t('chat.chatInput.toast.compactFailed')),
++        copy_last_answer: run(async (sessionId, directory) => {
++            const text = lastAnswer(sessionId, directory);
++            if (text && (await copyAssistantText(text)).ok) toast.success(t('chat.messageBody.toast.copied'));
++        }, t('chat.messageBody.actions.copyAnswer')),
++    });
++}
 diff --git a/packages/ui/src/components/chat/composer/ui/PromptEditorDialog.tsx b/packages/ui/src/components/chat/composer/ui/PromptEditorDialog.tsx
 new file mode 100644
 index 0000000..131a043
@@ -365,6 +524,38 @@ index 0000000..131a043
 +        </Dialog>
 +    );
 +}
+diff --git a/packages/ui/src/components/chat/lib/scroll/scrollChatByKey.ts b/packages/ui/src/components/chat/lib/scroll/scrollChatByKey.ts
+new file mode 100644
+index 0000000..0268abc
+--- /dev/null
++++ b/packages/ui/src/components/chat/lib/scroll/scrollChatByKey.ts
+@@ -0,0 +1,26 @@
++import { hasOpenDropdown } from '@/hooks/keyboard-shortcut-dom';
++
++const pagesFor = (event: KeyboardEvent): number => {
++    if (event.shiftKey || event.metaKey) return 0;
++    if (event.ctrlKey && event.altKey) return { KeyU: -0.5, KeyD: 0.5 }[event.code] ?? 0;
++    if (event.ctrlKey || event.altKey) return 0;
++    return { PageUp: -0.9, PageDown: 0.9 }[event.key] ?? 0;
++};
++
++/** PageUp/PageDown and Ctrl+Alt+U/D scroll the chat, also while its prompt box has the focus. */
++export function scrollChatByKey(event: KeyboardEvent): boolean {
++    const pages = pagesFor(event);
++    const target = event.target;
++    if (pages === 0 || !(target instanceof Element) || hasOpenDropdown()) return false;
++    const inComposer = target.closest('[data-chat-input="true"]') !== null;
++    if (!inComposer && target !== document.body) return false;
++    const column = target.closest('[data-chat-column]') ?? document.querySelector('[data-chat-column="main"]');
++    // Transcripts kept for other sessions stay in the page, hidden.
++    const scroller = [...column?.querySelectorAll<HTMLElement>('[data-scrollbar="chat"]') ?? []]
++        .find((element) => element.clientHeight > 0);
++    if (!scroller) return false;
++    // The chat stops following a running reply only for a key it sees itself.
++    if (pages < 0) scroller.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp' }));
++    scroller.scrollBy({ top: pages * scroller.clientHeight });
++    return true;
++}
 diff --git a/packages/ui/src/components/layout/SessionTabsStrip.tsx b/packages/ui/src/components/layout/SessionTabsStrip.tsx
 index 718fab9..58a18a4 100644
 --- a/packages/ui/src/components/layout/SessionTabsStrip.tsx
@@ -413,10 +604,10 @@ index 718fab9..58a18a4 100644
      }, { current: document.body });
    }, [hasClosableTab]);
 diff --git a/packages/ui/src/components/session/sidebar/sessions/sessionWorkToggle.ts b/packages/ui/src/components/session/sidebar/sessions/sessionWorkToggle.ts
-index 6a1761e..39e53e1 100644
+index 6a1761e..b53a707 100644
 --- a/packages/ui/src/components/session/sidebar/sessions/sessionWorkToggle.ts
 +++ b/packages/ui/src/components/session/sidebar/sessions/sessionWorkToggle.ts
-@@ -1,7 +1,10 @@
+@@ -1,8 +1,13 @@
  import { toast } from '@/components/ui';
 -import type { useI18n } from '@/lib/i18n';
 +import { formatMessage, useI18nStore, type useI18n } from '@/lib/i18n';
@@ -425,24 +616,48 @@ index 6a1761e..39e53e1 100644
 +import { closeSessionTabAndActivateNeighbour, leaveFinishedSessions } from '@/lib/sessionTabs';
 +import { isSessionInWork } from '@/lib/sessionWorkMetadata';
 +import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
++import { useSessionTabsStore } from '@/stores/useSessionTabsStore';
 +import { useUIStore } from '@/stores/useUIStore';
  import { setSessionWorkState } from '@/sync/session-actions';
++import { useSessionUIStore } from '@/sync/session-ui-store';
  import { settleRunningOperatorChildren } from '@/sync/operator-children-done';
  import { normalizePath } from '../utils';
-@@ -28,3 +31,14 @@ export const toggleSessionWork = async (
+ 
+@@ -28,3 +33,35 @@ export const toggleSessionWork = async (
      toast.error(t('sessions.sidebar.session.work.updateFailed'));
    }
  };
 +
++const translate: ReturnType<typeof useI18n>['t'] = (key, params) => (
++  formatMessage(useI18nStore.getState().dictionary, key, params)
++);
++
++const closedTabs: { id: string; wasInWork: boolean }[] = [];
++
 +/** Closes the session's tab. A session in work is marked done first, which closes its tab too. */
 +export const closeSessionTab = (sessionId: string): void => {
 +  const session = useGlobalSessionsStore.getState().activeSessions.find((entry) => entry.id === sessionId);
-+  if (!session || !useUIStore.getState().sessionWorkEnabled || !isSessionInWork(session)) {
++  const wasInWork = useUIStore.getState().sessionWorkEnabled && isSessionInWork(session);
++  closedTabs.push({ id: sessionId, wasInWork });
++  if (!session || !wasInWork) {
 +    closeSessionTabAndActivateNeighbour(sessionId);
 +    return;
 +  }
-+  void toggleSessionWork(sessionId, resolveGlobalSessionDirectory(session), [session],
-+    (key, params) => formatMessage(useI18nStore.getState().dictionary, key, params));
++  void toggleSessionWork(sessionId, resolveGlobalSessionDirectory(session), [session], translate);
++};
++
++/** Opens the tab closed last, and puts its session back in work if closing it had marked it done. */
++export const reopenSessionTab = (): boolean => {
++  for (let closed = closedTabs.pop(); closed; closed = closedTabs.pop()) {
++    const { id, wasInWork } = closed;
++    const session = useGlobalSessionsStore.getState().activeSessions.find((entry) => entry.id === id);
++    if (!session || useSessionTabsStore.getState().tabIds.includes(id)) continue;
++    const directory = resolveGlobalSessionDirectory(session);
++    useSessionUIStore.getState().setCurrentSession(id, directory);
++    if (wasInWork && !isSessionInWork(session)) void toggleSessionWork(id, directory, [], translate);
++    return true;
++  }
++  return false;
 +};
 diff --git a/packages/ui/src/hooks/keyboard-shortcut-dom.test.ts b/packages/ui/src/hooks/keyboard-shortcut-dom.test.ts
 index 8294af1..5b40424 100644
@@ -551,7 +766,7 @@ index 3f9044d..651e2a6 100644
    run: (requests: string[], waitForRequest: (pathFragment: string) => Promise<void>) => Promise<void>,
    settingsOnly = false,
 diff --git a/packages/ui/src/hooks/useKeyboardShortcuts.ts b/packages/ui/src/hooks/useKeyboardShortcuts.ts
-index 5f593d5..48dd544 100644
+index 5f593d5..b798982 100644
 --- a/packages/ui/src/hooks/useKeyboardShortcuts.ts
 +++ b/packages/ui/src/hooks/useKeyboardShortcuts.ts
 @@ -6,7 +6,7 @@ import { isTerminalAltGraphText } from '@/lib/ghostty/keyboardOwnership';
@@ -559,21 +774,36 @@ index 5f593d5..48dd544 100644
  import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
  import { useSessionUIStore } from '@/sync/session-ui-store';
 -import { activateAdjacentSessionTab, activateSessionTabByIndex, closeSessionTabAndActivateNeighbour } from '@/lib/sessionTabs';
-+import { activateAdjacentSessionTab, activateSessionTabByIndex } from '@/lib/sessionTabs';
++import { activateAdjacentSessionTab, activateAdjacentUnreadSessionTab, activateSessionTabByIndex } from '@/lib/sessionTabs';
  import { navigateSessionHistory } from '@/lib/sessionNavigationHistory';
  import { useSelectionStore } from '@/sync/selection-store';
  import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
-@@ -65,7 +65,8 @@ import { getNextFavoriteModel } from '@/lib/modelRefs';
+@@ -65,7 +65,9 @@ import { getNextFavoriteModel } from '@/lib/modelRefs';
  import { dispatchPromptHistorySearch } from '@/components/chat/composer/state/promptHistorySearchRoute';
  import { isLinuxPlatform } from '@/lib/platform';
  import { openOrToggleLeadDraft } from '@/sync/session-lead';
 -import { canUseDigitShortcut, hasActiveBtwComposer, hasOpenDropdown, isEditableEventTarget, typesOutsidePrefixField, shouldStopDropdownImeEscape } from './keyboard-shortcut-dom';
-+import { closeSessionTab } from '@/components/session/sidebar/sessions/sessionWorkToggle';
++import { scrollChatByKey } from '@/components/chat/lib/scroll/scrollChatByKey';
++import { closeSessionTab, reopenSessionTab } from '@/components/session/sidebar/sessions/sessionWorkToggle';
 +import { canUseDigitShortcut, cutsSelection, hasActiveBtwComposer, hasOpenDropdown, isEditableEventTarget, typesOutsidePrefixField, shouldStopDropdownImeEscape } from './keyboard-shortcut-dom';
  
  const dropdownTargetSelector = [
    '[data-slot="dropdown-menu-content"]', '[data-slot="select-content"]', '[role="combobox"]',
-@@ -119,6 +120,7 @@ export const useKeyboardShortcuts = () => {
+@@ -87,6 +89,13 @@ function hasOverlayOpen(): boolean {
+     || state.isImagePreviewOpen;
+ }
+ 
++// Outside a text field a review on screen owns Alt+Shift+Down, its "mark reviewed" key.
++const stepUnreadSession = (event: KeyboardEvent, delta: -1 | 1): boolean => (
++  useUIStore.getState().sessionTabsEnabled
++  && (isEditableEventTarget(event.target) || !document.querySelector('[data-review-file-path]'))
++  && activateAdjacentUnreadSessionTab(delta)
++);
++
+ export const useKeyboardShortcuts = () => {
+   const openNewSessionDraft = useSessionUIStore((s) => s.openNewSessionDraft);
+   const currentSessionId = useSessionUIStore((s) => s.currentSessionId);
+@@ -119,6 +128,7 @@ export const useKeyboardShortcuts = () => {
    if (!dispatcherRef.current) {
      dispatcherRef.current = new ShortcutDispatcher({
        registry: shortcutRegistry,
@@ -581,7 +811,7 @@ index 5f593d5..48dd544 100644
        getBinding: (actionId) => getEffectiveShortcutCombo(
          actionId,
          useUIStore.getState().shortcutOverrides,
-@@ -209,9 +211,7 @@ export const useKeyboardShortcuts = () => {
+@@ -209,10 +219,11 @@ export const useKeyboardShortcuts = () => {
      session_history_forward: (event) => navigateSessionHistoryByShortcut(event, 1),
      close_session_tab: () => {
        if (isVSCodeRuntime() || !useUIStore.getState().sessionTabsEnabled) return false;
@@ -590,9 +820,24 @@ index 5f593d5..48dd544 100644
 -      }
 +      if (currentSessionId) closeSessionTab(currentSessionId);
      },
++    reopen_session_tab: () => useUIStore.getState().sessionTabsEnabled && reopenSessionTab(),
++    next_unread_session: (event) => stepUnreadSession(event, 1),
++    previous_unread_session: (event) => stepUnreadSession(event, -1),
      new_chat: () => {
        guardGuestPageLeave(() => {
-@@ -559,17 +559,18 @@ export const useKeyboardShortcuts = () => {
+         useUIStore.getState().setSessionSwitcherOpen(false);
+@@ -286,6 +297,10 @@ export const useKeyboardShortcuts = () => {
+       if (useUIStore.getState().isMobile || isVSCodeRuntime()) return false;
+       return toggleTerminalSurface();
+     },
++    toggle_terminal_second_key: () => {
++      if (useUIStore.getState().isMobile || isVSCodeRuntime()) return false;
++      return toggleTerminalSurface();
++    },
+     toggle_context_panel_expanded: () => {
+       if (useUIStore.getState().isMobile || isVSCodeRuntime() || !currentDirectory) return false;
+       toggleExpandedContextZone(currentDirectory);
+@@ -559,24 +574,25 @@ export const useKeyboardShortcuts = () => {
        }
  
        const sessionTabDigit = rawDigit !== null && rawDigit !== '0' ? Number(rawDigit) : null;
@@ -614,6 +859,14 @@ index 5f593d5..48dd544 100644
          && activateSessionTabByIndex(sessionTabDigit - 1)
        ) {
          event.preventDefault();
+         return;
+       }
+ 
+-      if (dispatcher.dispatch(event)) {
++      if (dispatcher.dispatch(event) || (!hasOverlayOpen() && scrollChatByKey(event))) {
+         event.preventDefault();
+         return;
+       }
 diff --git a/packages/ui/src/lib/codemirror/vimFile.test.ts b/packages/ui/src/lib/codemirror/vimFile.test.ts
 new file mode 100644
 index 0000000..a27847e
@@ -689,24 +942,65 @@ index 2c31dc8..85bf636 100644
  let applied: VimMapping[] = [];
  
 diff --git a/packages/ui/src/lib/i18n/messages/en.settings.ts b/packages/ui/src/lib/i18n/messages/en.settings.ts
-index 32e110d..c920b7e 100644
+index 32e110d..34a68e9 100644
 --- a/packages/ui/src/lib/i18n/messages/en.settings.ts
 +++ b/packages/ui/src/lib/i18n/messages/en.settings.ts
-@@ -1580,6 +1580,9 @@ export const settingsDict = {
+@@ -1580,6 +1580,17 @@ export const settingsDict = {
    'settings.openchamber.keyboardShortcuts.action.cycle_favorite_model_backward.label': 'Cycle favorite model backward',
    'settings.openchamber.keyboardShortcuts.action.open_model_selector.label': 'Open model selector',
    'settings.openchamber.keyboardShortcuts.action.expand_input.label': 'Expand input',
 +  'settings.openchamber.keyboardShortcuts.action.edit_prompt_externally.label': 'Edit prompt in $EDITOR',
 +  'settings.openchamber.keyboardShortcuts.action.edit_prompt_in_app.label': 'Edit prompt in the built-in editor',
 +  'settings.openchamber.keyboardShortcuts.action.open_agent_selector.label': 'Open agent selector',
++  'settings.openchamber.keyboardShortcuts.action.undo_message.label': 'Undo last message',
++  'settings.openchamber.keyboardShortcuts.action.redo_message.label': 'Redo message',
++  'settings.openchamber.keyboardShortcuts.action.compact_session.label': 'Compact session',
++  'settings.openchamber.keyboardShortcuts.action.copy_last_answer.label': 'Copy last answer',
++  'settings.openchamber.keyboardShortcuts.action.reopen_session_tab.label': 'Reopen closed session tab',
++  'settings.openchamber.keyboardShortcuts.action.next_unread_session.label': 'Next unread session tab',
++  'settings.openchamber.keyboardShortcuts.action.previous_unread_session.label': 'Previous unread session tab',
++  'settings.openchamber.keyboardShortcuts.action.toggle_terminal_second_key.label': 'Toggle terminal dock (second key)',
    'settings.openchamber.keyboardShortcuts.action.open_timeline_dialog.label': 'Open conversation timeline',
    'settings.openchamber.keyboardShortcuts.action.toggle_prompt_navigator.label': 'Toggle prompt navigator',
    'settings.openchamber.keyboardShortcuts.warning.contextualPrefix': 'This sequence shares a contextual prefix with {action}. That action takes priority while its context is active.',
+diff --git a/packages/ui/src/lib/sessionTabs.ts b/packages/ui/src/lib/sessionTabs.ts
+index 6b05e91..d8dc774 100644
+--- a/packages/ui/src/lib/sessionTabs.ts
++++ b/packages/ui/src/lib/sessionTabs.ts
+@@ -7,6 +7,7 @@ import { isChatDirectoryPath } from '@/lib/chatDirectories';
+ import { getRuntimeKey } from '@/lib/runtime-switch';
+ import { sessionTabScopeFor, sessionTabSeedFor } from '@/lib/sessionTabScope';
+ import { usePendingSessionRemovalStore, withoutPendingRemovals } from '@/sync/session-optimistic-edits';
++import { isSessionUnread } from '@/sync/session-unread';
+ import type { Session } from '@/lib/opencode/model';
+ 
+ const tabSessionsById = (): Map<string, Session> => new Map(
+@@ -40,6 +41,20 @@ export const activateAdjacentSessionTab = (delta: -1 | 1): boolean => {
+   return true;
+ };
+ 
++export const activateAdjacentUnreadSessionTab = (delta: -1 | 1): boolean => {
++  const { currentSessionId, setCurrentSession } = useSessionUIStore.getState();
++  const sessionsById = tabSessionsById();
++  const { tabIds } = useSessionTabsStore.getState();
++  const from = tabIds.indexOf(currentSessionId ?? '');
++  const ring = delta === 1
++    ? [...tabIds.slice(from + 1), ...tabIds.slice(0, Math.max(from, 0))]
++    : [...tabIds.slice(0, Math.max(from, 0)).reverse(), ...tabIds.slice(from + 1).reverse()];
++  const next = ring.map((id) => sessionsById.get(id)).find((session) => isSessionUnread(session));
++  if (!next) return false;
++  setCurrentSession(next.id, resolveGlobalSessionDirectory(next));
++  return true;
++};
++
+ export const closeSessionTabAndActivateNeighbour = (sessionId: string): void => {
+   const { tabIds, closeTab } = useSessionTabsStore.getState();
+   if (!tabIds.includes(sessionId)) return;
 diff --git a/packages/ui/src/lib/shortcuts/config.ts b/packages/ui/src/lib/shortcuts/config.ts
-index 3581f81..bebfed8 100644
+index 3581f81..63e5aa8 100644
 --- a/packages/ui/src/lib/shortcuts/config.ts
 +++ b/packages/ui/src/lib/shortcuts/config.ts
-@@ -152,6 +152,18 @@ const SHORTCUT_GROUPS = {
+@@ -152,6 +152,60 @@ const SHORTCUT_GROUPS = {
        customizable: true,
        settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.expand_input.label',
      },
@@ -722,10 +1016,52 @@ index 3581f81..bebfed8 100644
 +      customizable: true,
 +      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.edit_prompt_in_app.label',
 +    },
++    {
++      id: 'undo_message',
++      defaultBinding: 'mod+x u',
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.undo_message.label',
++    },
++    {
++      id: 'redo_message',
++      defaultBinding: 'mod+x r',
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.redo_message.label',
++    },
++    {
++      id: 'compact_session',
++      defaultBinding: 'mod+x c',
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.compact_session.label',
++    },
++    {
++      id: 'copy_last_answer',
++      defaultBinding: 'mod+x y',
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.copy_last_answer.label',
++    },
++    {
++      id: 'reopen_session_tab',
++      defaultBinding: UNASSIGNED_SHORTCUT,
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.reopen_session_tab.label',
++    },
++    {
++      id: 'next_unread_session',
++      defaultBinding: UNASSIGNED_SHORTCUT,
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.next_unread_session.label',
++    },
++    {
++      id: 'previous_unread_session',
++      defaultBinding: UNASSIGNED_SHORTCUT,
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.previous_unread_session.label',
++    },
      {
        id: 'toggle_dictation',
        defaultBinding: 'mod+alt+v',
-@@ -214,6 +226,12 @@ const SHORTCUT_GROUPS = {
+@@ -214,6 +268,12 @@ const SHORTCUT_GROUPS = {
        customizable: true,
        settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.cycle_thinking_variant.label',
      },
@@ -738,3 +1074,16 @@ index 3581f81..bebfed8 100644
      {
        id: 'cycle_agent',
        defaultBinding: 'tab',
+@@ -242,6 +302,12 @@ const SHORTCUT_GROUPS = {
+       customizable: true,
+       settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.toggle_terminal.label',
+     },
++    {
++      id: 'toggle_terminal_second_key',
++      defaultBinding: 'mod+x t',
++      customizable: true,
++      settingsLabelKey: 'settings.openchamber.keyboardShortcuts.action.toggle_terminal_second_key.label',
++    },
+     {
+       id: 'toggle_context_panel_expanded',
+       defaultBinding: 'mod+shift+f',
