@@ -168,11 +168,26 @@ in
     script = ''
       mac=$(tr _ : < ${config.sops.secrets."bt_speaker.mac_address".path})
       btctl=${config.hardware.bluetooth.package}/bin/bluetoothctl
+      busctl=${pkgs.systemd}/bin/busctl
+      # BlueZ sometimes keeps the transport acquired after wireplumber let go of
+      # it, then refuses every Acquire (NotAuthorized): connected, but silent.
+      stuck() {
+        tp=$($busctl --list tree org.bluez | grep -m1 -E "/dev_''${mac//:/_}/(sep[0-9]+/)?fd[0-9]+$") &&
+        $busctl get-property org.bluez "$tp" org.bluez.MediaTransport1 State | grep -q '"active"' &&
+        ${pkgs.pipewire}/bin/pw-dump 2>/dev/null | ${pkgs.jq}/bin/jq -e --arg n "bluez_output.''${mac//:/_}.1" \
+          'any(.[]; .info.props["node.name"]? == $n and .info.state == "suspended")' >/dev/null
+      }
       while :; do
         sleep 30
         # Connecting an already-connected speaker errors out, so check first.
         # Output names the MAC, which is kept in sops; keep it out of the journal.
-        $btctl info "$mac" 2>/dev/null | grep -q 'Connected: yes' && continue
+        if $btctl info "$mac" 2>/dev/null | grep -q 'Connected: yes'; then
+          # Twice, as it also looks like this for a moment on start and stop.
+          { stuck && sleep 5 && stuck; } 2>/dev/null || continue
+          echo "speaker transport stuck, reconnecting"
+          $btctl disconnect "$mac" >/dev/null 2>&1 || true
+          sleep 4
+        fi
         $btctl trust "$mac" >/dev/null 2>&1 || true
         timeout 30 $btctl connect "$mac" >/dev/null 2>&1 || true
       done
