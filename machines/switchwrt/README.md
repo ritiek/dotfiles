@@ -204,7 +204,11 @@ AP. On any failure it rolls back to DHCP and lets the ONT be the router again.
   `0x8863`/`0x8864` only, so the ISP L2 sees PPPoE and nothing else; the ONT's
   own vendor LAN chain keeps house↔house traffic local. The board's LAN socket
   (`eth1`) is free, so `apply_b` keeps it in `br-lan` for the local
-  `192.168.3.0/24` wired LAN.
+  `192.168.3.0/24` wired LAN. Both `99-uplink-pppoe` and `apply_b` ensure
+  `br-lan` contains `eth1` and alcove's USB link `eth2` with `uci add_list`
+  (rebuilding a scalar `ports` option left by an older `uci set` script);
+  `verify_b` logs missing configured ports without rolling back B when the USB
+  device is physically absent.
 - If the ONT rebuilds `br0` or re-applies its Bridge WAN (e.g. a UI save or a
   Wi-Fi reconfigure), its vendor ebtables can return; the helper re-installs the
   scoped rules on the next upgrade, not between upgrades.

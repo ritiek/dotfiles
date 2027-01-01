@@ -162,6 +162,26 @@ ont_get_shell() {
 	return 1
 }
 
+# Ensure br-lan keeps the local LAN socket and alcove's USB link.  Rebuild the
+# list from the current ports so a scalar option left by an older `uci set`
+# cannot make `uci add_list` fail or drop eth2.
+ensure_br_lan_ports() {
+	local d p ports
+	for d in $(uci show network | sed -n "s/^network\.\([^.=]*\)\.name='br-lan'$/\1/p"); do
+		ports=""
+		for p in $(uci -q get network.$d.ports) eth1 eth2; do
+			case " $ports " in
+				*" $p "*) ;;
+				*) ports="$ports $p" ;;
+			esac
+		done
+		uci -q delete network.$d.ports
+		for p in $ports; do
+			uci add_list network.$d.ports="$p"
+		done
+	done
+}
+
 # --- ONT half -------------------------------------------------------------
 
 # Allow only PPPoE between the bound port and nas1_0.  The old whole-port
@@ -427,14 +447,9 @@ apply_b() {
 	# repeat it for an older deployed block.
 	uci set network.house.device='eth0'
 
-	# One cable also frees the board's LAN socket.  The shared block sets
-	# br-lan=eth1; repeat it for an older deployed block.
-	for d in $(uci show network | sed -n "s/^network\.\([^.=]*\)\.name='br-lan'$/\1/p"); do
-		case " $(uci -q get network.$d.ports) " in
-			*" eth1 "*) ;;
-			*) uci add_list network.$d.ports='eth1' ;;
-		esac
-	done
+	# One cable also frees the board's LAN socket.  Keep eth1 and alcove's
+	# USB link eth2 even if an older deployed block overwrote the list.
+	ensure_br_lan_ports
 	uci commit network
 
 	# Dynamic B is a boot-time optimisation, not a permanent deployment.  A
@@ -489,6 +504,16 @@ verify_b() {
 	iwinfo wlan0 info 2>/dev/null | grep -q 'ESSID: "switchboard-owrt"' || {
 		log "verify: 5 GHz AP is not up"; ok=1
 	}
+	# Diagnostic only: a missing committed port should not roll back B when
+	# the USB gadget is simply absent at the moment, but it must be visible.
+	for d in $(uci show network | sed -n "s/^network\.\([^.=]*\)\.name='br-lan'$/\1/p"); do
+		for p in eth1 eth2; do
+			case " $(uci -q get network.$d.ports) " in
+				*" $p "*) ;;
+				*) log "verify: br-lan is missing configured port $p" ;;
+			esac
+		done
+	done
 	# Diagnostic only: B still works without the ONT's 5 GHz AP, but a
 	# BSSID stuck on ...:AA is what originally killed PADO.
 	if port_open 1023; then
