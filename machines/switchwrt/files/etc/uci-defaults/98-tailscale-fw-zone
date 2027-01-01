@@ -90,4 +90,35 @@ have_fwd vpn wan || {
 	uci set firewall.$f.dest="wan"
 }
 
+# SNAT tailnet-originated traffic heading for the advertised LAN subnets.
+#
+# The advertised subnet routes (192.168.2.0/24 on eth0, 192.168.3.0/24 on
+# br-lan) are reached by tailnet peers through this router; without SNAT a LAN
+# host that has its own Tailscale route (e.g. alcove 192.168.3.3) sends the
+# reply out its own tailscale0 and the peer never gets an answer. tailscaled
+# normally handles this (--snat-subnet-routes), but on this image its
+# iptables-nft call to `-t nat -A ts-postrouting -j MASQUERADE` fails with
+# "Extension MASQUERADE revision 0 not supported, missing kernel module?"
+# (no libxt_MASQUERADE.so). 96-tailscale-luci-seed sets nosnat=1 so tailscaled
+# does not keep retrying that failing rule, and fw4 masquerades natively here.
+have_nat() {
+	for n in $(uci -q show firewall | sed -n 's/firewall\.\(.*\)=nat/\1/p'); do
+		[ "$(uci -q get firewall.$n.name)" = "$1" ] && return 0
+	done
+	return 1
+}
+
+for spec in "Tailscale-subnet-SNAT-house 192.168.2.0/24" \
+	"Tailscale-subnet-SNAT-lan 192.168.3.0/24"; do
+	name=${spec%% *}
+	dest=${spec#* }
+	have_nat "$name" && continue
+	n=$(uci add firewall nat)
+	uci set firewall.$n.name="$name"
+	uci set firewall.$n.family="ipv4"
+	uci set firewall.$n.src_ip="100.64.0.0/10"
+	uci set firewall.$n.dest_ip="$dest"
+	uci set firewall.$n.target="masquerade"
+done
+
 uci commit firewall

@@ -5,6 +5,14 @@
 #   --login-server  self-hosted control plane (headscale behind
 #                   controlplane.clawsiecats.omg.lol on clawsiecats)
 #   --advertise-exit-node
+#   --advertise-routes house LAN 192.168.2.0/24 (eth0) and local LAN
+#                   192.168.3.0/24 (br-lan, includes alcove's USB link)
+#   --snat-subnet-routes=false
+#                   tailscaled's own SNAT needs iptables -j MASQUERADE,
+#                   which fails on this image's iptables-nft (no
+#                   libxt_MASQUERADE.so); 98-tailscale-fw-zone does the same
+#                   SNAT in fw4 natively instead (mirrored by nosnat=1 in
+#                   96-tailscale-luci-seed so S99 keeps it on every boot)
 #   --accept-routes    import subnet routes advertised by other tailnet
 #                   subnet-router nodes (paired with the lan<->vpn firewall
 #                   forwarding in 98-tailscale-fw-zone; without both, LAN
@@ -111,6 +119,8 @@ start() {
 			--login-server=https://controlplane.clawsiecats.omg.lol \
 			--auth-key=file:/etc/tailscale/authkey \
 			--advertise-exit-node \
+			--advertise-routes=192.168.2.0/24,192.168.3.0/24 \
+			--snat-subnet-routes=false \
 			--accept-routes \
 			--accept-dns=false \
 			--timeout=30s
@@ -120,6 +130,8 @@ start() {
 		tailscale up \
 			--login-server=https://controlplane.clawsiecats.omg.lol \
 			--advertise-exit-node \
+			--advertise-routes=192.168.2.0/24,192.168.3.0/24 \
+			--snat-subnet-routes=false \
 			--accept-routes \
 			--accept-dns=false \
 			--timeout=30s

@@ -6,6 +6,20 @@
 #
 #   advertise_exit_node=1  keep offering this router as an exit node
 #                          (mirrors --advertise-exit-node of the first-boot up)
+#   advertise_routes       subnet routes behind this router: house LAN
+#                          (eth0, 192.168.2.0/24) and local LAN (br-lan,
+#                          192.168.3.0/24); mirrors --advertise-routes of up.
+#                          S99 applies --advertise-routes=<list> every boot,
+#                          so an empty list here would clear them.
+#   accept_routes=1        mirrors --accept-routes of the first-boot up;
+#                          without it S99 resets RouteAll=false at boot.
+#   nosnat=1               --snat-subnet-routes=false. tailscaled's own
+#                          subnet-route SNAT uses iptables -j MASQUERADE,
+#                          but this image's iptables-nft lacks
+#                          libxt_MASQUERADE.so and the rule add fails
+#                          ("missing kernel module?", router health error).
+#                          98-tailscale-fw-zone does that SNAT in fw4 for
+#                          the advertised LAN prefixes instead.
 #   dns_mode=disabled      --accept-dns=false equivalent; dnsmasq stays
 #                          authoritative and forwards *.ts.net to
 #                          100.100.100.100 itself (see 95-adguardhome-dns)
@@ -31,6 +45,11 @@
 [ -n "$(uci -q show tailscale.settings)" ] || uci -q set tailscale.settings=tailscale
 uci -q set tailscale.settings.service_enabled='1'
 uci -q set tailscale.settings.advertise_exit_node='1'
+uci -q set tailscale.settings.accept_routes='1'
+uci -q delete tailscale.settings.advertise_routes
+uci -q add_list tailscale.settings.advertise_routes='192.168.2.0/24'
+uci -q add_list tailscale.settings.advertise_routes='192.168.3.0/24'
+uci -q set tailscale.settings.nosnat='1'
 uci -q set tailscale.settings.dns_mode='disabled'
 uci -q set tailscale.settings.fw_mode='iptables'
 uci commit tailscale
