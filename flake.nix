@@ -245,14 +245,6 @@
       inputs.flake-utils.follows = "flake-utils";
     };
 
-    # XXX: Switch back to vanilla rbw from nixpkgs once this PR gets merged
-    # and released:
-    # https://github.com/doy/rbw/pull/280
-    rbw = {
-      url = "github:natsukagami/rbw/fix-repeat-password-prompt";
-      flake = false;
-    };
-
     sops-shell = {
       url = "github:ritiek/sops-shell";
       inputs.nixpkgs.follows = "nixpkgs";
