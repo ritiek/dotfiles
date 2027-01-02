@@ -64,7 +64,7 @@ jobs:
       # The largest closure (~40 GB): its runner kept being killed (exit 143) with
       # a new lock, most likely out of disk.
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v5
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           remove-dotnet: 'true'
           remove-android: 'true'
@@ -536,7 +536,7 @@ jobs:
     steps:
       # Like mishy: a large closure whose runner was killed.
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v5
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           remove-dotnet: 'true'
           remove-android: 'true'
