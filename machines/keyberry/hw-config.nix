@@ -19,15 +19,53 @@
   ];
 
   hardware = {
-    raspberry-pi."4".fkms-3d = {
-      enable = true;
-      cma = 2048;
-    };
     graphics.enable = true;
-    # nixos-hardware dropped raspberry-pi."4".dwc2 in favour of a config.txt overlay,
-    # which needs useGenerationDeviceTree = false and would drop the fkms-3d overlays.
-    # This is the overlay the old option generated (USB OTG gadget for pi400kb).
+    # Leaves out the CM4 DTBs, these overlays don't apply to them.
+    deviceTree.filter = "bcm2711-rpi-4*.dtb";
+    # nixos-hardware moved raspberry-pi."4".fkms-3d and dwc2 to config.txt overlays, which
+    # need useGenerationDeviceTree = false and its module managing the FIRMWARE partition.
+    # These are the overlays the old options generated; drop them when moving to that.
     deviceTree.overlays = [{
+      name = "rpi4-vc4-fkms-v3d-overlay";
+      dtsText = ''
+        /dts-v1/;
+        /plugin/;
+
+        / {
+          compatible = "brcm,bcm2711";
+
+          fragment@1 {
+            target = <&fb>;
+            __overlay__ {
+              status = "disabled";
+            };
+          };
+
+          fragment@2 {
+            target = <&firmwarekms>;
+            __overlay__ {
+              status = "okay";
+            };
+          };
+
+          fragment@3 {
+            target = <&v3d>;
+            __overlay__ {
+              status = "okay";
+            };
+          };
+
+          fragment@4 {
+            target = <&vc4>;
+            __overlay__ {
+              status = "okay";
+            };
+          };
+        };
+      '';
+    }
+    {
+      # USB OTG gadget for pi400kb.
       name = "dwc2-overlay";
       dtsText = ''
         /dts-v1/;
