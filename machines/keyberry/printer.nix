@@ -6,12 +6,12 @@ let
   firmware = pkgs.runCommand "hp_laserjet_p1007.fw" {
     src = pkgs.fetchurl {
       urls = [
-        "https://developers.hp.com/sites/default/files/2026-05/hplip-3.26.4-plugin.run"
-        "https://www.openprinting.org/download/printdriver/auxfiles/HP/plugins/hplip-3.26.4-plugin.run"
+        "https://developers.hp.com/sites/default/files/2026-09/hplip-3.26.6-plugin.run"
+        "https://www.openprinting.org/download/printdriver/auxfiles/HP/plugins/hplip-3.26.6-plugin.run"
       ];
       # developers.hp.com returns 403 without a browser user agent.
       curlOptsList = [ "--user-agent" "Mozilla/5.0 Gecko/20100101 Firefox/150.0" ];
-      hash = "sha256-GZ94+K9/NolNcYDpCQljziVQp17HAfikujdmWpdG/fA=";
+      hash = "sha256-u4MHEr+sxFZ+hxRSLxNZp0nfNEeGJWyFE+3t8+lFUyU=";
     };
   } ''
     sh $src --noexec --target plugin
