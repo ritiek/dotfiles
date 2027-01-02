@@ -274,6 +274,8 @@
       };
       phoenix = {
         type = "local";
+        # npx's first download outlasts the default timeout, and being killed halfway breaks its cache.
+        timeout.startup = 300000;
         command = [
           "${pkgs.nodejs_24}/bin/node"
           "${pkgs.nodejs_24}/bin/npx"
