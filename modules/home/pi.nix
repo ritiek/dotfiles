@@ -31,7 +31,7 @@
     enableInstallTelemetry = false;
     # Pi installs missing packages with npm on startup. Subscription login:
     # `/login anthropic`. Pinned so upgrades are deliberate.
-    packages = [ "npm:@gotgenes/pi-anthropic-auth@3.4.4" ];
+    packages = [ "npm:@gotgenes/pi-anthropic-auth@3.10.0" ];
     compaction = {
       enabled = true;
       reserveTokens = 16384;

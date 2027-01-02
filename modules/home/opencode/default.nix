@@ -82,19 +82,19 @@ let
 
   # REA (github:morluto/rea). The npm tarball bundles its deps and the skill.
   rea = pkgs.fetchzip {
-    url = "https://registry.npmjs.org/rea-agents/-/rea-agents-6.10.1.tgz";
-    hash = "sha256-C4iPchmp1pFVe7eCRJZoatRPHe08yp5T09DsAAjJbPk=";
+    url = "https://registry.npmjs.org/rea-agents/-/rea-agents-7.2.0.tgz";
+    hash = "sha256-jM8eSQJimQe/qfPbtZNitdHH8UywThJ/94n8xu4p3Ig=";
   };
 
   # OpenCode Browse: drives the running Zen through its extension (modules/home/zen-browser.nix,
   # bump both together). Pair once per machine with `browse firefox --webext --no-open`.
   hasZen = config.programs.zen-browser.enable or false;
   browse = let
-    version = "0.5.2";
+    version = "0.5.5";
     # The musl builds are static, so they run on NixOS unpatched.
     dist = {
-      x86_64-linux = { arch = "x64"; hash = "sha256-Tq7tXoZ5tnTNYG6S72cNOt8T16QaXUgrQpEQ4KYhdgg="; };
-      aarch64-linux = { arch = "arm64"; hash = "sha256-g3A3ynrH2oXxSW8OMIQ+8ySoYuH1rsegymMfZQAnsp0="; };
+      x86_64-linux = { arch = "x64"; hash = "sha256-Mj4sseDVk+ofArQvhYsFYkPqjO9+DqYdK84kQogyKdQ="; };
+      aarch64-linux = { arch = "arm64"; hash = "sha256-XiZEeI4QIzccWNw+OHlguIuGkj1CRHstaHj+BphqFo0="; };
     }.${pkgs.stdenv.hostPlatform.system};
     src = pkgs.fetchzip {
       url = "https://registry.npmjs.org/@opencode/browse-linux-${dist.arch}-musl/-/browse-linux-${dist.arch}-musl-${version}.tgz";
@@ -108,23 +108,23 @@ let
   # model as chat, which the classify tool can't use) and to take its settings from the plugin
   # options: OpenCode sends unknown provider options along with a decision, which OpenAI rejects.
   models-discovery = pkgs.applyPatches {
-    name = "opencode-models-discovery-2.2.1";
+    name = "opencode-models-discovery-2.7.0";
     src = pkgs.fetchzip {
-      url = "https://registry.npmjs.org/opencode-models-discovery/-/opencode-models-discovery-2.2.1.tgz";
-      hash = "sha256-v3v53PlLjrt9crajBywOKzUtFBRoChXcH43/SQZMr24=";
+      url = "https://registry.npmjs.org/opencode-models-discovery/-/opencode-models-discovery-2.7.0.tgz";
+      hash = "sha256-9xkVuMmmc/YYCxfYyQz9G8Zkd+Y0QZB0DVdcoC7dqzE=";
     };
     postPatch = ''
       substituteInPlace dist/runtime.js --replace-fail \
-        'parseProviderDiscoveryOptions(settings.modelsDiscovery)' \
+        'parseProviderDiscoveryOptions(options2)' \
         'parseProviderDiscoveryOptions(ctx.options?.[entry.id])' --replace-fail \
-        '  const isReasoning = typeof resultDraft.reasoning === "boolean"' \
-        '  if (rawModel.architecture?.output_modalities?.includes("decision")) {
+        '  if (hasReasoning(resultDraft)) {' \
+        '  if (resultDraft.raw.architecture?.output_modalities?.includes("decision")) {
           mapped.type = "decision";
           mapped.package = "@opencode/ai/providers/openai/decisions";
           capabilities.tools = false;
           capabilities.output = ["decision"];
         }
-        const isReasoning = typeof resultDraft.reasoning === "boolean"'
+        if (hasReasoning(resultDraft)) {'
     '';
   };
 
@@ -425,7 +425,7 @@ in
         #   };
         # };
         ollama = {
-          npm = "ai-sdk-ollama@3.8.2";
+          npm = "ai-sdk-ollama@3.8.8";
           models = {
             "qwen3:8b" = {
               name = "qwen3:8b";
@@ -446,7 +446,7 @@ in
         };
 
         llama-server = {
-          npm = "@ai-sdk/openai-compatible@2.0.55";
+          npm = "@ai-sdk/openai-compatible@2.0.96";
           models = {
             "gemma:e4b" = {
               name = "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf";
@@ -466,7 +466,7 @@ in
         # attaches the OAuth login (the Free plan can't create API keys).
         # shortcut: the :free roster rotates, check portal.nousresearch.com/models.
         nous = {
-          npm = "@ai-sdk/openai-compatible@2.0.55";
+          npm = "@ai-sdk/openai-compatible@2.0.96";
           name = "Nous Portal (free)";
           models = {
             "stepfun/step-3.7-flash:free" = {
@@ -539,7 +539,7 @@ in
             "${pkgs.nodejs_24}/bin/node"
             "${pkgs.nodejs_24}/bin/npx"
             "-y"
-            "@z_ai/mcp-server@0.1.4"
+            "@z_ai/mcp-server@0.1.6"
           ];
           environment = {
             # PATH = "${pkgs.bash}/bin:${pkgs.nodejs_24}/bin";
@@ -579,7 +579,7 @@ in
               "${pkgs.uv}/bin/uvx"
               "--from"
               # Pinned: unpinned + --refresh ran upstream HEAD on every start.
-              "git+https://github.com/Shelpuk-AI-Technology-Consulting/kindly-web-search-mcp-server@72a3e059bbddc42436efa1575e0895a30a62c351"
+              "git+https://github.com/Shelpuk-AI-Technology-Consulting/kindly-web-search-mcp-server@b74161f06791a8521f6b3b2276ad8a0e3ee4c48b"
               "kindly-web-search-mcp-server"
               "start-mcp-server"
             ];
@@ -666,7 +666,7 @@ in
             "${pkgs.nodejs_24}/bin/node"
             "${pkgs.nodejs_24}/bin/npx"
             "-y"
-            "@baruchiro/paperless-mcp@2.2.1"
+            "@baruchiro/paperless-mcp@2.3.1"
           ];
           environment = {
             PATH = pkgs.lib.makeBinPath [
@@ -865,8 +865,12 @@ in
             bash = false;
             playwright_browser_install = false;
           };
-          # No explore: it has shell access.
-          permission.task = onlyLaunch [ "research" "critic" "browser" ];
+          permission = {
+            # No explore: it has shell access.
+            task = onlyLaunch [ "research" "critic" "browser" ];
+            # Since 2.6 scripts can start and prompt sessions of any agent.
+            "opencode_*" = "deny";
+          };
         };
         # mcpless = {
         #   mode = "primary";
@@ -943,9 +947,9 @@ in
         # the old one:
         #   opencode auth login anthropic --method claude-code
         #   opencode auth logout anthropic OAuth
-        "opencode-claude-auth@3.0.0"
+        "opencode-claude-auth@3.0.1"
         # "@tarquinen/opencode-dcp@3.2.0"
-        "@dietrichgebert/ponytail@5.3.3"
+        "@dietrichgebert/ponytail@5.4.0"
         # /edit-prefix: edit the system prompt and history the model sees in $EDITOR.
         "${inputs.opencode-prefix-editor.packages.${pkgs.stdenv.hostPlatform.system}.default}"
         "opencode-handoff@0.7.0"

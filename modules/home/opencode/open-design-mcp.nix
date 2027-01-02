@@ -5,14 +5,14 @@
 { dockerTools, runCommand, jq, writeShellScript, nodejs_24, stdenv }:
 
 let
-  # ponytail: pinned digest of 0.27.1, bump with nix-prefetch-docker together
+  # ponytail: pinned digest of 0.27.4, bump with nix-prefetch-docker together
   # with the pilab daemon's FROM tag (machines/pilab/compose/open-design).
   image = dockerTools.pullImage {
     imageName = "ghcr.io/nexu-io/od";
-    imageDigest = "sha256:e60aec9fb7e07af9f11de58eff62a546c82421d3a24aa57a353b4c2808a1d85c";
+    imageDigest = "sha256:796b5db7ccddddb3021498e9f2ae4f0532f3890f16e8ca3e0bcc1873b76cc959";
     hash = {
-      x86_64-linux = "sha256-cg4NhXsfl+s7v/N7wz2d8t2s36fpmOJCEuSFF8U/VG4=";
-      aarch64-linux = "sha256-MnuTqGLXGLq+18VwZyPKCtEvTBEyTKx2T6TtvV0c3dA=";
+      x86_64-linux = "sha256-H2QbOSm6m0zWU3YjE5SyO9Vkuvd3cmkvJBzTkPIhY7g=";
+      aarch64-linux = "sha256-ZvTBp3+YqloWN6GGHXJy6pFwnl6eGy6revOqHYMb2lY=";
     }.${stdenv.hostPlatform.system};
     finalImageTag = "latest";
   };
