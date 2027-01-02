@@ -35,18 +35,18 @@ let
       inherit name;
       patch = "${patchDir}/${name}.patch";
     }) [
-      "1001-pikvm-hid-clean-set_report_buf-on-hidg-disabling"
-      "1002-pikvm-hid-remote-wakeup-support"
-      "1003-pikvm-gadget-hid-Remove-string-IDs"
-      "1004-pikvm-gadget-hid-Revert-usb-gadget-f_hid-Fix-zero-le"
-      "1101-pikvm-msd-inquiry-for-flash-and-cdrom"
-      "1102-pikvm-msd-dvd-support"
-      "1103-pikvm-gadget-msd-Remove-string-IDs"
-      "1201-pikvm-uac-fixed-uninitialized-set_audio"
-      "1202-pikvm-uac-remove-string-ids"
-      "1401-pikvm-nbd-fine-tuning"
-      "1501-pikvm-tc358743-lanes-diagnostics"
-      "1502-pikvm-tc358743-better-lanes-calculation"
+      "1003-pikvm-msd-inquiry-for-flash-and-cdrom"
+      "1004-pikvm-msd-dvd-support"
+      "1005-pikvm-gadget-msd-Remove-string-IDs"
+      "1006-pikvm-nbd-fine-tuning"
+      "1007-pikvm-tc358743-lanes-diagnostics"
+      "1008-pikvm-tc358743-better-lanes-calculation"
+      "1009-pikvm-uac-fixed-uninitialized-set_audio"
+      "1010-pikvm-uac-remove-string-ids"
+      "1015-pikvm-hid-clean-set_report_buf-on-hidg-disabling"
+      "1016-pikvm-hid-remote-wakeup-support"
+      "1017-pikvm-gadget-hid-Remove-string-IDs"
+      "1018-pikvm-gadget-hid-Revert-usb-gadget-f_hid-Fix-zero-le"
     ];
 
   # Previous approach, kept for reference: the same four patches vendored
