@@ -5,6 +5,8 @@
 # fixed hash, so it breaks every time upstream pushes a new commit
 # (https://github.com/NL-TCH/nur-packages/issues/33). This pins an exact
 # revision instead.
+# The package's edit that hides the ad banner's placeholder is left out: Spotify moved that code
+# from xpui.spa into v8_context_snapshot.bin, so it matched nothing.
 let
   spotify-adblock = pkgs.rustPlatform.buildRustPackage {
     pname = "spotify-adblock";
@@ -36,7 +38,6 @@ let
   };
 
   spotify-adblocked = pkgs.spotify.overrideAttrs (old: {
-    buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.zip pkgs.unzip ];
     postInstall =
       (old.postInstall or "")
       + ''
@@ -44,11 +45,6 @@ let
         sed -i "s:^Name=Spotify.*:Name=Spotify-adblock:" "$out/share/spotify/spotify.desktop"
         wrapProgram $out/bin/spotify \
           --set LD_PRELOAD "${spotify-adblock}/lib/libspotifyadblock.so"
-
-        # Hide placeholder for advert banner
-        ${pkgs.unzip}/bin/unzip -p $out/share/spotify/Apps/xpui.spa xpui-snapshot.js | sed 's/adsEnabled:\!0/adsEnabled:false/' > $out/share/spotify/Apps/xpui-snapshot.js
-        ${pkgs.zip}/bin/zip --junk-paths --update $out/share/spotify/Apps/xpui.spa $out/share/spotify/Apps/xpui-snapshot.js
-        rm $out/share/spotify/Apps/xpui-snapshot.js
       '';
   });
 

@@ -6,20 +6,15 @@ let
   # The image's Forgejo is built with Go 1.26, where x/crypto leaves out
   # ssh-mldsa44-ed25519. Nixpkgs' Go 1.27 build keeps it, so the built-in SSH
   # server can use ML-DSA host and user keys.
-  forgejoPq =
-    (pkgs.callPackage
-      (import (pkgs.path + "/pkgs/by-name/fo/forgejo/generic.nix") {
-        lts = false;
-        version = "17.0.5";
-        hash = "sha256-tl0CDBu7p/Ndjc7LrG38OTzF9ZZL/vLapU+MQNmC8o0=";
-        npmDepsHash = "sha256-DpKuQ+jVijX0BdldFjkS+8nseJ5DXR4xw+PHGBwHKLQ=";
-        vendorHash = "sha256-ijZs27g3zv1ND1dcxhEzAZSoZWcOP0OTI7lvqhRNrwA=";
-      })
-      { })
-    .overrideAttrs (old: {
-      doCheck = false;
-      patches = pkgs.lib.filter (p: (p.name or "") != "go_1_27.patch") old.patches;
-    });
+  forgejoPq = pkgs.callPackage
+    (import (pkgs.path + "/pkgs/by-name/fo/forgejo/generic.nix") {
+      lts = false;
+      version = "17.0.5";
+      hash = "sha256-tl0CDBu7p/Ndjc7LrG38OTzF9ZZL/vLapU+MQNmC8o0=";
+      npmDepsHash = "sha256-DpKuQ+jVijX0BdldFjkS+8nseJ5DXR4xw+PHGBwHKLQ=";
+      vendorHash = "sha256-ijZs27g3zv1ND1dcxhEzAZSoZWcOP0OTI7lvqhRNrwA=";
+    })
+    { };
 in
 {
   sops.secrets."compose/forgejo.env" = {

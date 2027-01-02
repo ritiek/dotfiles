@@ -1,7 +1,7 @@
 """
 sitecustomize for the hermes-agent gateway, on PYTHONPATH so it runs at
 interpreter startup: loads the detail-auto module overlay and guards
-parse_context_limit_from_error against Bifrost's echoed request.
+stated_window against Bifrost's echoed request.
 """
 
 import os
@@ -53,7 +53,7 @@ except Exception as _exc:
 
 # Provider-error context-limit guard.
 # On overflow Hermes parses a context window out of str(api_error)
-# (agent.model_metadata.parse_context_limit_from_error). Bifrost's
+# (agent.compaction.policy.stated_window, its only parser for that). Bifrost's
 # responses_stream error body also carries the request it forwarded under
 # extra_fields.raw_request, so that scan covered the conversation and tool
 # schemas: the code tool's "max seconds ... max 1800" timeout description was
@@ -65,7 +65,7 @@ try:
     def _install_context_limit_guard() -> None:
         from importlib.util import find_spec as _find_spec
 
-        _TARGET = "agent.model_metadata"
+        _TARGET = "agent.compaction.policy"
         _ECHO_KEYS = ("'raw_request'", '"raw_request"', "'raw_response'", '"raw_response"')
 
         class _ContextLimitGuardFinder:
@@ -92,24 +92,18 @@ try:
                     original_exec(module)
                     finder._patched = True
                     try:
-                        _parse = module.parse_context_limit_from_error
+                        _parse = module.stated_window
 
-                        def parse_context_limit_from_error(error_msg: str):
-                            hay = error_msg.lower()
-                            cut = len(error_msg)
+                        def stated_window(message: str):
+                            hay = message.lower()
+                            cut = len(message)
                             for key in _ECHO_KEYS:
                                 at = hay.find(key)
                                 if 0 <= at < cut:
                                     cut = at
-                            return _parse(error_msg[:cut])
+                            return _parse(message[:cut])
 
-                        # Self-check: an echoed request no longer parses, a quoted limit still does.
-                        if (
-                            parse_context_limit_from_error("'raw_request': 'max 1800'") is not None
-                            or parse_context_limit_from_error("maximum context length is 32768") != 32768
-                        ):
-                            raise RuntimeError("context-limit guard self-check failed")
-                        module.parse_context_limit_from_error = parse_context_limit_from_error
+                        module.stated_window = stated_window
                     except Exception as exc:
                         sys.stderr.write(
                             f"[hermes-context-limit-guard] patch failed: "

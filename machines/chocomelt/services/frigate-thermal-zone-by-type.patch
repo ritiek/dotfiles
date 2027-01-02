@@ -1,6 +1,6 @@
 --- a/frigate/util/services.py	2026-10-18 17:44:53.391377636 +0530
 +++ b/frigate/util/services.py	2026-10-18 17:45:27.223535049 +0530
-@@ -703,6 +703,28 @@
+@@ -704,6 +704,28 @@
          return None
  
  
@@ -29,7 +29,7 @@
  def get_rockchip_gpu_stats() -> dict[str, str | float] | None:
      """Get GPU stats using rk."""
      try:
-@@ -723,12 +745,9 @@
+@@ -724,12 +746,9 @@
      average_load = f"{round(sum(load_values) / len(load_values), 2)}%"
      stats: dict[str, str | float] = {"gpu": average_load, "mem": "-%"}
  
@@ -45,7 +45,7 @@
  
      return stats
  
-@@ -755,12 +774,9 @@
+@@ -756,12 +775,9 @@
      mean = round(sum(percentages) / len(percentages), 2)
      stats: dict[str, float | str] = {"npu": mean, "mem": "-%"}
  

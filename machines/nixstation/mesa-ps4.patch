@@ -1,5 +1,5 @@
 diff --git a/src/amd/addrlib/src/amdgpu_asic_addr.h b/src/amd/addrlib/src/amdgpu_asic_addr.h
-index 58ca237..1eb73c5 100644
+index 3852c62..7924444 100644
 --- a/src/amd/addrlib/src/amdgpu_asic_addr.h
 +++ b/src/amd/addrlib/src/amdgpu_asic_addr.h
 @@ -64,6 +64,8 @@
@@ -11,7 +11,7 @@ index 58ca237..1eb73c5 100644
  #define AMDGPU_KALINDI_RANGE    0x81, 0xA1 //# 129 <= x < 161
  #define AMDGPU_GODAVARI_RANGE   0xA1, 0xFF //# 161 <= x < max
  
-@@ -140,6 +142,8 @@
+@@ -138,6 +140,8 @@
  
  #define ASICREV_IS_SPECTRE(r)          ASICREV_IS(r, SPECTRE)
  #define ASICREV_IS_SPOOKY(r)           ASICREV_IS(r, SPOOKY)
@@ -21,10 +21,10 @@ index 58ca237..1eb73c5 100644
  #define ASICREV_IS_KALINDI_GODAVARI(r) ASICREV_IS(r, GODAVARI)
  
 diff --git a/src/amd/common/ac_gpu_info.c b/src/amd/common/ac_gpu_info.c
-index 39e7bba..e3c6c98 100644
+index aae6e0b..7ba5a3c 100644
 --- a/src/amd/common/ac_gpu_info.c
 +++ b/src/amd/common/ac_gpu_info.c
-@@ -616,6 +616,8 @@ ac_fill_memory_info(struct radeon_info *info, const struct drm_amdgpu_info_devic
+@@ -636,6 +636,8 @@ ac_fill_memory_info(struct radeon_info *info, const struct drm_amdgpu_info_devic
        case CHIP_VERDE:
        case CHIP_HAINAN:
        case CHIP_BONAIRE:
@@ -33,7 +33,7 @@ index 39e7bba..e3c6c98 100644
        case CHIP_KAVERI:
        case CHIP_ICELAND:
        case CHIP_CARRIZO:
-@@ -670,6 +672,8 @@ ac_identify_chip(struct radeon_info *info, const struct drm_amdgpu_info_device *
+@@ -690,6 +692,8 @@ ac_identify_chip(struct radeon_info *info, const struct drm_amdgpu_info_device *
        case FAMILY_KV:
           identify_chip2(SPECTRE, KAVERI);
           identify_chip2(SPOOKY, KAVERI);
@@ -42,7 +42,7 @@ index 39e7bba..e3c6c98 100644
           identify_chip2(KALINDI, KABINI);
           identify_chip2(GODAVARI, KABINI);
           break;
-@@ -2247,6 +2251,8 @@ int ac_get_gs_table_depth(enum amd_gfx_level gfx_level, enum radeon_family famil
+@@ -2295,6 +2299,8 @@ int ac_get_gs_table_depth(enum amd_gfx_level gfx_level, enum radeon_family famil
     case CHIP_PITCAIRN:
     case CHIP_VERDE:
     case CHIP_BONAIRE:
@@ -51,7 +51,7 @@ index 39e7bba..e3c6c98 100644
     case CHIP_HAWAII:
     case CHIP_TONGA:
     case CHIP_FIJI:
-@@ -2309,6 +2315,14 @@ void ac_get_raster_config(const struct radeon_info *info, uint32_t *raster_confi
+@@ -2357,6 +2363,14 @@ void ac_get_raster_config(const struct radeon_info *info, uint32_t *raster_confi
        raster_config = 0x16000012;
        raster_config_1 = 0x0000002a;
        break;
@@ -102,10 +102,10 @@ index 1f08227..4225129 100644
        return "kabini";
     case CHIP_KAVERI:
 diff --git a/src/amd/common/amd_family.h b/src/amd/common/amd_family.h
-index 3a023e1..611f54a 100644
+index e05b5fd..f1647e1 100644
 --- a/src/amd/common/amd_family.h
 +++ b/src/amd/common/amd_family.h
-@@ -79,6 +79,8 @@ enum radeon_family
+@@ -83,6 +83,8 @@ enum radeon_family
     CHIP_OLAND,
     CHIP_HAINAN,
     /* GFX7 (Sea Islands) */
