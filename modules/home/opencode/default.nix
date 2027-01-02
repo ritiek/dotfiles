@@ -45,6 +45,7 @@ let
   '';
 
   open-design-mcp = pkgs.callPackage ./open-design-mcp.nix { };
+  codegraph = import ../codegraph.nix { inherit inputs pkgs; };
 
   # Shared clawsiecats login — used by both home.activation (interactive hm switch)
   # and systemd --user service (boot: runs after sops-nix.service decrypts secrets).
@@ -207,7 +208,7 @@ in
     inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.toon
     inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pdfvision
     inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.zat
-    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codegraph
+    codegraph
   ] ++ lib.optionals isWayland [
     # Provides paplay for notification sounds.
     pkgs.pulseaudio
@@ -668,7 +669,7 @@ in
           # Nix build: the npm package's prebuilt binary is generic-linux and
           # won't exec on NixOS.
           command = [
-            "${inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codegraph}/bin/codegraph"
+            "${codegraph}/bin/codegraph"
             "serve"
             "--mcp"
           ];
