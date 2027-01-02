@@ -77,19 +77,19 @@
 
         (buildFirefoxXpiAddon {
           pname = "adnauseam";
-          version = "3.24.6";
+          version = "3.29.4";
           addonId = "adnauseam@rednoise.org";
-          url = "https://addons.mozilla.org/firefox/downloads/file/4440960/adnauseam-3.24.6.xpi";
-          sha256 = "sha256-PSpEBz2A68R4UJxDKiDYTZPMc8yfZQDgOKbumHma6qY=";
+          url = "https://addons.mozilla.org/firefox/downloads/file/5248814/adnauseam-3.29.4.xpi";
+          sha256 = "sha256-39ny9egav4mQfV3bUDj+XAlyvyTFILX9WNgQmlCxiAQ=";
           meta = {};
         })
 
         (buildFirefoxXpiAddon {
           pname = "shiori";
-          version = "0.8.5";
+          version = "1.8.0.1";
           addonId = "{c6e8bd66-ebb4-4b63-bd29-5ef59c795903}";
-          url = "https://addons.mozilla.org/firefox/downloads/file/3911467/shiori_ext-0.8.5.xpi";
-          sha256 = "sha256-ajRGlDfzKpk2b9JiWeLKdAH3Ymb7M1b4M95g0Tmaaks=";
+          url = "https://addons.mozilla.org/firefox/downloads/file/4588202/shiori_ext-1.8.0.1.xpi";
+          sha256 = "sha256-Ctb8jZesK1h9rzVPjIDgJPL5fkqStnwI/0A5lBbvPec=";
           # set `devtools.jsonview.enabled: false`
           meta = {};
         })
@@ -105,10 +105,10 @@
 
         (buildFirefoxXpiAddon {
           pname = "linkedin-feed-blocker";
-          version = "0.0.3";
+          version = "0.0.4";
           addonId = "{78400a4a-b6fe-4f7d-a831-734229802784}";
-          url = "https://addons.mozilla.org/firefox/downloads/file/3795847/linkedin_feed_blocker-0.0.3.xpi";
-          sha256 = "sha256-iCZ48z4odTV4/nBlAK6dh8qX5CGVRYaqsTU1z3VKRgw=";
+          url = "https://addons.mozilla.org/firefox/downloads/file/5027474/linkedin_feed_blocker-0.0.4.xpi";
+          sha256 = "sha256-vTtFyyFxubbSJyCor/pg4w6t+m0UuG93b44Hgju3sNQ=";
           meta = {};
         })
       ];
