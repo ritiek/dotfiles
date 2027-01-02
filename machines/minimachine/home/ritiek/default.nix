@@ -19,7 +19,7 @@
       psmisc
       moreutils
       file
-      nix-output-monitor
+      # nix-output-monitor    # Not available on armv6l (GHC can't bootstrap there)
 
       unzip
       unrar-wrapper
