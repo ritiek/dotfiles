@@ -42,9 +42,11 @@ in lib.mkMerge [
 
   # Containers
   virtualisation.oci-containers.containers."calibre-web-automated" = {
-    image = "crocodilestick/calibre-web-automated:v4.0.8";
+    image = "crocodilestick/calibre-web-automated:v5.0.0";
     environment = {
       "CWA_PORT_OVERRIDE" = "8083";
+      # v5 starts one web worker per core (up to 4), about 150 MB each when idle.
+      "CWA_WEB_WORKERS" = "2";
       "NETWORK_SHARE_MODE" = "false";
       "PGID" = "1000";
       "PUID" = "1000";
