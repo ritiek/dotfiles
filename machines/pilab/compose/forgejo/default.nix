@@ -106,12 +106,12 @@ in
     ];
   };
   virtualisation.oci-containers.containers."forgejo-db" = {
-    image = "postgres:14";
+    image = "postgres:18";
     environmentFiles = [
       config.sops.secrets."compose/forgejo.env".path
     ];
     volumes = [
-      "${homelabMediaPath}/services/forgejo/db:/var/lib/postgresql/data:rw"
+      "${homelabMediaPath}/services/forgejo/db-18:/var/lib/postgresql:rw"
     ];
     log-driver = "journald";
     autoStart = false;
@@ -134,7 +134,7 @@ in
       "docker-network-forgejo_forgejo.service"
     ];
     unitConfig.RequiresMountsFor = [
-      "${homelabMediaPath}/services/forgejo/db"
+      "${homelabMediaPath}/services/forgejo/db-18"
     ];
   };
 
