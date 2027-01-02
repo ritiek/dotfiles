@@ -2,6 +2,86 @@
 # and README.md). Follows mishy, minus what has no aarch64 build or needs its hardware.
 { config, lib, pkgs, inputs, ... }:
 
+let
+  propnixPrefix = inputs.propnix.legacyPackages.aarch64-linux.prefixLower;
+  # propnix's shared prefix was built without a gamepad attached, so
+  # winexinput.inf is missing from its read-only driverstore and plugplay
+  # fails when a controller appears at runtime. Add the driver package.
+  winexinputDriver = pkgs.runCommandLocal "winexinput-driverstore" { } ''
+    install -Dm444 ${propnixPrefix}/drive_c/windows/inf/winexinput.inf \
+      $out/winexinput.inf_1/winexinput.inf
+  '';
+  # Outer Wilds (pre-extracted Windows Unity build) isn't in propnix's game
+  # catalogue, so build it with mkApp directly, same local-payload pattern.
+  outerWildsBase = ((inputs.propnix.legacyPackages.aarch64-linux.mkApp (
+    { config, lib, ... }:
+    {
+      pname = "outer-wilds";
+      appid = "outer-wilds";
+      name = "Outer Wilds";
+      online = false;
+      fetcher = "gog";
+      emulatedPlatform = "x86_64-windows";
+      exe = "OuterWilds.exe";
+      saveBinds = [
+        {
+          src = "$PROPNIX_SAVE_DIR/$PROPNIX_APPID";
+          dst = "AppData/LocalLow/Mobius Digital/Outer Wilds";
+        }
+      ];
+      # Unity 2019.4's Mono needs a writable Managed dir (Iron Lung/KSP pattern).
+      wine.mounts."drive_c/game/OuterWilds_Data/Managed" = {
+        seed = "${lib.head config.payloads}/OuterWilds_Data/Managed";
+      };
+      wine.mounts."drive_c/windows/system32/driverstore/filerepository" = {
+        type = "overlay";
+        lower = "${winexinputDriver}:${propnixPrefix}/drive_c/windows/system32/driverstore/filerepository";
+        readOnly = true;
+        skeleton = null;
+      };
+      # winebus's SDL backend queues one report per axis event, so a 1 kHz
+      # pad falls behind until inputs stick; the udev backend is synchronous.
+      wine.systemReg."System\\CurrentControlSet\\Services\\winebus"."Enable SDL" = {
+        value = "0";
+        type = "REG_DWORD";
+        reason = "Use the udev evdev input backend instead of SDL, whose unbounded report queue makes a high-poll-rate pad lag/stick.";
+      };
+      # udev input would otherwise expose the laptop keyboard too, which
+      # Unity's InputSystem crashes on; prefer hidraw (unreadable here) to skip it.
+      wine.systemReg."System\\CurrentControlSet\\Services\\winebus\\Devices\\05ac/0351"."Hidraw" = {
+        value = "1";
+        type = "REG_DWORD";
+        reason = "Ignore the udev evdev duplicate of the Apple MTP keyboard; only the gamepad should come through the udev backend.";
+      };
+      # The physical pad's IDs aren't in winebus's XInput list; ignore it and
+      # use the xpad-bridge virtual Xbox 360 pad instead.
+      wine.systemReg."System\\CurrentControlSet\\Services\\winebus\\Devices\\20d6/2015"."Hidraw" = {
+        value = "1";
+        type = "REG_DWORD";
+        reason = "Hide the physical Generic X-Box pad from winebus; xpad-bridge presents it as a standard 045e:028e pad.";
+      };
+    }
+  )).apply {
+    payloads = [ "/home/ritiek/games/outer-wilds" ];
+    icon.auto = false;
+  });
+  # 1600x900 at 60 fps by default; still overridable from the shell.
+  outerWilds = pkgs.symlinkJoin {
+    name = "outer-wilds";
+    paths = [ outerWildsBase ];
+    postBuild = ''
+      rm "$out/bin/outer-wilds"
+      cat > "$out/bin/outer-wilds" <<'EOF'
+      #!${pkgs.runtimeShell}
+      export PROPNIX_WIDTH="''${PROPNIX_WIDTH:-1600}"
+      export PROPNIX_HEIGHT="''${PROPNIX_HEIGHT:-900}"
+      export PROPNIX_FPS="''${PROPNIX_FPS:-60}"
+      exec ${outerWildsBase}/bin/outer-wilds "$@"
+      EOF
+      chmod +x "$out/bin/outer-wilds"
+    '';
+  };
+in
 {
   imports = [
     ./home
@@ -101,6 +181,8 @@
       payloads = [ "/home/ritiek/games/skyrim-se" ];
       icon.auto = false;
     })
+
+    outerWilds
   ];
 
   # No waydroid: the Asahi kernel is built without binder.
@@ -227,6 +309,20 @@
   };
 
   boot.tmp.cleanOnBoot = true;
+  # joydev exposes js* nodes that winebus's udev backend mis-parses as evdev.
+  boot.blacklistedKernelModules = [ "joydev" ];
+  boot.kernelModules = [ "uinput" ];
+
+  # Present the controller as a standard Xbox 360 pad to winebus.
+  systemd.services.xpad-bridge = {
+    description = "Relay Xbox pad to a virtual Xbox 360 pad for propnix";
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      ExecStart = "${pkgs.python3}/bin/python3 ${./xpad-bridge.py}";
+      Restart = "always";
+      RestartSec = 1;
+    };
+  };
 
   # A reset by the watchdog starts macOS, the default startup system.
   systemd.settings.Manager.RuntimeWatchdogSec = 360;
