@@ -309,14 +309,20 @@ EOF
     ''}")
     ("+${pkgs.writeShellScript "install-dawarich" ''
       mkdir -p /var/lib/hass/custom_components
-      if [ ! -d "/var/lib/hass/custom_components/dawarich" ]; then
-        cp -r ${pkgs.fetchFromGitHub {
-          owner = "AlbinLind";
-          repo = "dawarich-home-assistant";
-          rev = "main";
-          sha256 = "sha256-a7ETEX2XBQSaD+xclDY4yFqafJ7GClbQ1ydU21NY3Es=";
-        }}/custom_components/dawarich /var/lib/hass/custom_components/
-        chown -R hass:hass /var/lib/hass/custom_components/dawarich
+      # 1.0.0 changes the entity ids: to upgrade, also set dawarich_api to 0.5.0, then
+      # delete and re-add the integration in the UI (same name, keeps the history).
+      SRC=${pkgs.fetchFromGitHub {
+        owner = "AlbinLind";
+        repo = "dawarich-home-assistant";
+        rev = "0.8.6";
+        sha256 = "sha256-8LPaXoYrGz0fp82ic7zud8ylJ7JaraaEIE8Wpsgyru8=";
+      }}/custom_components/dawarich
+      DST=/var/lib/hass/custom_components/dawarich
+      if [ ! -f "$DST/.nix-src" ] || [ "$(cat $DST/.nix-src)" != "$SRC" ]; then
+        rm -rf "$DST"
+        cp -r "$SRC" "$DST"
+        echo "$SRC" > "$DST/.nix-src"
+        chown -R hass:hass "$DST"
       fi
     ''}")
     ("+${pkgs.writeShellScript "install-philips-airpurifier-coap" ''
@@ -324,8 +330,8 @@ EOF
       SRC=${pkgs.fetchFromGitHub {
         owner = "kongo09";
         repo = "philips-airpurifier-coap";
-        rev = "v0.36.2";
-        sha256 = "sha256-aVCfUuwPW+0L+OuOoLV0cPezZVKHtO39p/TK/gy2jdg=";
+        rev = "v0.37.2";
+        sha256 = "sha256-2D9deEn/qxK9TMn2dB5S/BBv8amxr6ME1hVP/ds2tDQ=";
       }}/custom_components/philips_airpurifier_coap
       DST=/var/lib/hass/custom_components/philips_airpurifier_coap
       if [ ! -f "$DST/.nix-src" ] || [ "$(cat $DST/.nix-src)" != "$SRC" ]; then
