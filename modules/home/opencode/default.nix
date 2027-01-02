@@ -147,6 +147,29 @@ let
     })
   '';
 
+  # Meridian keeps one conversation per session key, but OpenCode sends a subagent's
+  # requests under its parent's ID, and a title's under its session's, so parallel ones
+  # fail with "This session advanced while the request was waiting". Drop this if
+  # packages/core/src/session/affinity.ts stops returning parentID.
+  bifrost-session-key = pkgs.writeTextDir "index.js" ''
+    import { Plugin } from "@opencode/plugin"
+
+    export default Plugin.define({
+      id: "bifrost-session-key",
+      async setup(ctx) {
+        await ctx.session.hook(
+          "model.request",
+          (event) => {
+            const oneShot = event.kind === "title" || event.kind === "generate"
+            const key = oneShot ? event.sessionID + "-" + event.kind : event.sessionID
+            for (const name of ["x-opencode-session", "x-session-affinity", "X-Session-Id"]) event.headers[name] = key
+          },
+          { providerID: "bifrost" },
+        )
+      },
+    })
+  '';
+
   # Env var -> sops secret, exported to opencode (and its background server) at
   # launch. OPENCODE_API_KEY connects OpenCode Go; a saved /connect account for
   # the same provider overrides it, so don't keep one.
@@ -927,7 +950,7 @@ in
         "${inputs.opencode-prefix-editor.packages.${pkgs.stdenv.hostPlatform.system}.default}"
         "opencode-handoff@0.7.0"
         [ "${agent-names}" { ids = lib.attrNames config.programs.opencode.settings.agent; } ]
-      ] ++ lib.optional hasBifrostKey [ "${models-discovery}" {
+      ] ++ lib.optionals hasBifrostKey [ "${bifrost-session-key}" [ "${models-discovery}" {
         bifrost = {
           enabled = true;
           # Bifrost's list is OpenRouter-shaped; this format reads `name`
@@ -939,7 +962,7 @@ in
           smartModelName = true;
           pruneMissing = true;
         };
-      } ];
+      } ] ];
 
       autoupdate = false;
     };
