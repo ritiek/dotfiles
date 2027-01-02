@@ -5,8 +5,6 @@
 # fixed hash, so it breaks every time upstream pushes a new commit
 # (https://github.com/NL-TCH/nur-packages/issues/33). This pins an exact
 # revision instead.
-# The package's edit that hides the ad banner's placeholder is left out: Spotify moved that code
-# from xpui.spa into v8_context_snapshot.bin, so it matched nothing.
 let
   spotify-adblock = pkgs.rustPlatform.buildRustPackage {
     pname = "spotify-adblock";
@@ -38,6 +36,7 @@ let
   };
 
   spotify-adblocked = pkgs.spotify.overrideAttrs (old: {
+    nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.zip pkgs.unzip ];
     postInstall =
       (old.postInstall or "")
       + ''
@@ -45,6 +44,14 @@ let
         sed -i "s:^Name=Spotify.*:Name=Spotify-adblock:" "$out/share/spotify/spotify.desktop"
         wrapProgram $out/bin/spotify \
           --set LD_PRELOAD "${spotify-adblock}/lib/libspotifyadblock.so"
+
+        # Hide the ad banner's empty box below the main view, with a rule in the banner's own
+        # stylesheet. The grep fails the build if Spotify changes the markup the rule matches.
+        unzip $out/share/spotify/Apps/xpui.spa dwp-leaderboard-component.{js,css}
+        grep -qE '"div",\{className:[^{}]*,children:\[\(0,\w+\.jsx\)\("div",\{"data-testid":"test-ref-div"' \
+          dwp-leaderboard-component.js
+        echo 'div:has(> [data-testid="test-ref-div"]){display:none}' >> dwp-leaderboard-component.css
+        zip $out/share/spotify/Apps/xpui.spa dwp-leaderboard-component.css
       '';
   });
 
