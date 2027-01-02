@@ -7,6 +7,7 @@
   ];
 
   nixpkgs.overlays = [
+    (import ./../../modules/armv6l-overlay.nix)
     (self: super: {
       makeModulesClosure = x: super.makeModulesClosure (x // { allowMissing = true; });
     })
