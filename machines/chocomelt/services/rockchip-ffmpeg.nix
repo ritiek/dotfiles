@@ -12,8 +12,8 @@ let
   };
   rockchip-mpp = pkgs.stdenv.mkDerivation {
     pname = "rockchip-mpp";
-    version = "jellyfin-a9380ef";
-    src = rkMirrors "a9380ef333102ac318628f83b5f7a460d377749e" "sha256-W18KrNdd1HNcubDv0K+CmAEdbXiqB5y0ECb0FUefUrk=";
+    version = "jellyfin-848b885";
+    src = rkMirrors "848b885f95587994a53216e435f650041a894e31" "sha256-2545TBYLFR8oItomG9KRSVKIVqszF+8HUuACehzEjok=";
     nativeBuildInputs = [ pkgs.cmake ];
     # Its .pc files do ${prefix}/@CMAKE_INSTALL_LIBDIR@, so keep the dirs relative.
     cmakeFlags = [ "-DBUILD_TEST=OFF" "-DCMAKE_INSTALL_LIBDIR=lib" "-DCMAKE_INSTALL_INCLUDEDIR=include" ];
