@@ -193,14 +193,6 @@ in
   hardware.opentabletdriver.enable = true;
 
   services = {
-    # Keep logs on disk to debug the random freezes. The default sync interval
-    # of 5 minutes would lose the ones right before a freeze.
-    journald.settings.Journal = {
-      Storage = lib.mkForce "persistent";
-      SystemMaxUse = "128M";
-      SyncIntervalSec = "10s";
-    };
-
     fstrim = {
       enable = true;
       interval = "weekly";
