@@ -573,44 +573,13 @@
       extraSpecialArgs = { inherit inputs; };
     };
 
-    nixosConfigurations.pilab =
-      let
-        # nixos-raspberrypi's bootloader module uses `disabledModules = [{ key = "..."; }]`
-        # to disable the conflicting boot.loader.raspberryPi option from nixpkgs rename.nix.
-        # This requires nixpkgs PR #398456 (not yet merged as of 2026-03-11) which adds a
-        # `key` attribute to mkRemovedOptionModule and mkRenamedOptionModule (via doRename).
-        # We re-implement the two-line patch here in pure Nix using lib.extend so that
-        # nixos-raspberrypi can use our vanilla nixpkgs (26.05) instead of nvmd/nixpkgs.
-        # Once PR #398456 is merged, remove this let block and set
-        # `nixos-raspberrypi.inputs.nixpkgs.follows = "nixpkgs"` in inputs instead.
-        patchedLib = inputs.nixpkgs.lib.extend (final: prev: {
-          mkRemovedOptionModule = optionName: replacementInstructions:
-            { options, ... }:
-            {
-              key = "removedOptionModule#" + final.concatStringsSep "_" optionName;
-            } // (prev.mkRemovedOptionModule optionName replacementInstructions { inherit options; });
-
-          doRename = args@{ from, to, ... }:
-            { config, options, ... }@moduleArgs:
-            {
-              key = "renamedOptionModule#" + final.concatStringsSep "_" from
-                  + "->" + final.concatStringsSep "_" to;
-            } // (prev.doRename args (builtins.removeAttrs moduleArgs ["key"]));
-        });
-        nixpkgs-patched = inputs.nixpkgs // {
-          lib = patchedLib // {
-            nixosSystem = args: patchedLib.nixosSystem args;
-          };
-        };
-      in
-      inputs.nixos-raspberrypi.lib.nixosSystem {
-        nixpkgs = nixpkgs-patched;
-        specialArgs = inputs // { inherit inputs; nixos-raspberrypi = inputs.nixos-raspberrypi; };
-        modules = [
-          ./machines/pilab
-          ./machines/pilab/hw-config.nix
-        ];
-      };
+    nixosConfigurations.pilab = inputs.nixos-raspberrypi.lib.nixosSystem {
+      specialArgs = inputs // { inherit inputs; nixos-raspberrypi = inputs.nixos-raspberrypi; };
+      modules = [
+        ./machines/pilab
+        ./machines/pilab/hw-config.nix
+      ];
+    };
 
     homeConfigurations."ritiek@pilab" = inputs.home-manager.lib.homeManagerConfiguration {
       pkgs = import inputs.nixpkgs {
