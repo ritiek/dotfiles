@@ -14,6 +14,8 @@ if isAarch64 then
         hash = "sha256-CE9yKX9bXepfVWQvBkBkLuygQvdqfjNBwgDbm4a15tw=";
       };
     };
+    # New since the flake's 0.23.1: opened at run time to find the installed fonts.
+    runtimeDependencies = old.runtimeDependencies ++ [ pkgs.fontconfig.lib ];
     meta = old.meta // { platforms = [ system ]; };
   })
 else
