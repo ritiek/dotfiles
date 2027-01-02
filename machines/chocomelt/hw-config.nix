@@ -1,14 +1,6 @@
 { config, lib, pkgs, modulesPath, inputs, ... }:
 
 let
-  noZFS = {
-    inputs.nixpkgs.overlays = [
-      (final: super: {
-        zfs = super.zfs.overrideAttrs (_: { meta.platforms = [ ]; });
-      })
-    ];
-  };
-
   # Radxa Zero 3E shares the same RK3566 SoC and U-Boot defconfig
   # (radxa-zero-3-rk3566_defconfig) as the Zero 3W, but nixpkgs only ships
   # `ubootRadxaZero3W`, whose defconfig statically defaults `fdtfile` to the

@@ -1,14 +1,5 @@
 { config, lib, pkgs, modulesPath, inputs, ... }:
 
-let
-  noZFS = {
-    inputs.nixpkgs.overlays = [
-      (final: super: {
-        zfs = super.zfs.overrideAttrs (_: { meta.platforms = [ ]; });
-      })
-    ];
-  };
-in
 {
   imports = [
     inputs.rockchip.nixosModules.sdImageRockchip
