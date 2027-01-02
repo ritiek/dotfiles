@@ -401,7 +401,7 @@ in
         #   };
         # };
         ollama = {
-          npm = "ai-sdk-ollama@3.8.2";
+          npm = "ai-sdk-ollama@3.8.8";
           models = {
             "qwen3:8b" = {
               name = "qwen3:8b";
@@ -422,7 +422,7 @@ in
         };
 
         llama-server = {
-          npm = "@ai-sdk/openai-compatible@2.0.55";
+          npm = "@ai-sdk/openai-compatible@2.0.96";
           models = {
             "gemma:e4b" = {
               name = "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf";
@@ -442,7 +442,7 @@ in
         # attaches the OAuth login (the Free plan can't create API keys).
         # shortcut: the :free roster rotates, check portal.nousresearch.com/models.
         nous = {
-          npm = "@ai-sdk/openai-compatible@2.0.55";
+          npm = "@ai-sdk/openai-compatible@2.0.96";
           name = "Nous Portal (free)";
           models = {
             "stepfun/step-3.7-flash:free" = {
