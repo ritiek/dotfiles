@@ -1,16 +1,14 @@
 #!/bin/sh
-# Keep device/connection history across reboots: syslog (hostapd
-# AP-STA-CONNECTED/DISCONNECTED, dnsmasq DHCPACK), nlbwmon per-client traffic
-# and AdGuardHome's per-client query log all default to /var, which is tmpfs
-# on OpenWrt.  Move them onto the SD card (wear is an accepted trade-off).
+# Keep traffic history across reboots: nlbwmon per-client traffic and
+# AdGuardHome's per-client query log default to /var, which is tmpfs on
+# OpenWrt.  Move them onto the SD card (wear is an accepted trade-off).
 # /srv rather than /root: AGH runs jailed as an unprivileged user and /root
 # is 0700.
 
-# logd rotates log_file to log_file.old once it passes log_size KiB, so this
-# caps on-disk syslog at ~40 MiB.  log_buffer_size keeps the RAM ring buffer
-# small; it would otherwise default to log_size.
-uci set system.@system[0].log_file='/srv/log/messages'
-uci set system.@system[0].log_size='20480'
+# Syslog stays in logd's RAM ring buffer, to spare the SD card.  The deletes
+# clear the log file older images set, which sysupgrade carries over.
+uci -q delete system.@system[0].log_file
+uci -q delete system.@system[0].log_size
 uci set system.@system[0].log_buffer_size='1024'
 uci commit system
 
