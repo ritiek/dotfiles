@@ -13,13 +13,13 @@
 }:
 
 let
-  version = "2.9.2";
+  version = "2.10.0";
 
   src = fetchFromGitHub {
     owner = "maximhq";
     repo = "bifrost";
     tag = "transports/v${version}";
-    hash = "sha256-Z9rw68VcCFmqmyG9ibBB/KMTEaTtu0vIMSiVnbKhhUI=";
+    hash = "sha256-ElxVNL1NEEB+vhVvHydgLX5LwJlnLer0wC9E2nPBTFA=";
   };
 
   # The patch only touches Go code, so the UI is built from the plain source.
@@ -28,7 +28,7 @@ let
     inherit version src;
     sourceRoot = "${src.name}/ui";
 
-    npmDepsHash = "sha256-dchF87p7YyNYNWuqb1E/fyVdjQy3q8Glj60UctcXKY4=";
+    npmDepsHash = "sha256-Pz/JCll64gSjwRRoXooQoTFBNrT67+6LVZyOtKxDxeo=";
 
     # `build-enterprise` is `vite build` plus a tsc type-check that writes nothing
     # but costs the Pi a lot of time and memory.
@@ -72,7 +72,7 @@ buildGo127Module {
   # frozen under vendorHash: editing the patch would silently build the old copy.
   # The module proxy holds only third-party code; core is read from the source tree.
   proxyVendor = true;
-  vendorHash = "sha256-/opjynOGjAa6EZKmzWm+hO42i+RN97aC072zS1JkeD8=";
+  vendorHash = "sha256-v12yX1or8l59u90BJajdD/rcQ/tHsYMcH2YVYtT3cKI=";
 
   doCheck = false;
 
