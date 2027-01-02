@@ -167,11 +167,11 @@ in
     volumes = [
       "${homelabMediaPath}/services/dawarich/shared:/data:rw"
     ];
-    cmd = [ "redis-server" ];
+    cmd = [ "redis-server" "--save" "3600" "1" ];
     log-driver = "journald";
     autoStart = false;
     extraOptions = [
-      "--health-cmd=redis-cli incr ping"
+      "--health-cmd=redis-cli -e ping"
       "--health-interval=60s"
       "--health-retries=5"
       "--health-start-period=30s"
