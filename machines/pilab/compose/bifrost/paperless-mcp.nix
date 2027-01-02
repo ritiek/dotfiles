@@ -4,16 +4,16 @@
 
 buildNpmPackage rec {
   pname = "paperless-mcp";
-  version = "2.2.1";
+  version = "2.3.1";
 
   src = fetchFromGitHub {
     owner = "baruchiro";
     repo = "paperless-mcp";
     tag = "v${version}";
-    hash = "sha256-yijRjk6/CSzuBU2VRwPz7swQiu4+Kzd1oTU8gujpc28=";
+    hash = "sha256-CR+H9OOyTiY9HEi/5sRLxQeHeii9//6Hr1sMJPKCefI=";
   };
 
-  npmDepsHash = "sha256-ek8p3FmcM24RdpFXEAbJ4RFJDcA8j9bpmNfPXF3wGjc=";
+  npmDepsHash = "sha256-dwxhJEvh4q5zMT+oerrXPu7jicOTwzKyWUhrsJyVi9g=";
 
   # prepack also builds a Claude Desktop extension, which needs a network fetch.
   npmPackFlags = [ "--ignore-scripts" ];
