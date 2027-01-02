@@ -1,7 +1,7 @@
 { lib, pkgs, osConfig, hostName, ... }:
 let
   # XXX: Patch swaync with PR #712 (invoke default action support).
-  # Remove this override once the PR is merged and available in nixpkgs.
+  # Remove this override once nixpkgs has swaync 0.12.7, the first release with it.
   # https://github.com/ErikReider/SwayNotificationCenter/pull/712
   swaync-pr-712 = builtins.fetchurl {
     url = "https://github.com/ErikReider/SwayNotificationCenter/pull/712.diff";
