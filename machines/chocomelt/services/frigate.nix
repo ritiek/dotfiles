@@ -150,6 +150,8 @@ let
   '';
 in
 {
+  imports = [ ../../../modules/grain-test-race.nix ];
+
   # Frigate reads GPU/NPU temperatures from RK3588 zone numbers (thermal_zone5
   # and 6); on the RK3566 gpu-thermal is zone1. Look the zones up by type.
   # An overlay, not services.frigate.package: the package's pythonPath (used
@@ -164,17 +166,6 @@ in
           "test_catastrophic_pattern_is_time_bounded"
         ];
       });
-      # keras (frigate dep) -> grain: expects a log line within 0.06 s, which
-      # a loaded build host misses. Not on Hydra for aarch64, so it builds here.
-      pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
-        (pyfinal: pyprev: {
-          grain = pyprev.grain.overridePythonAttrs (old: {
-            disabledTests = (old.disabledTests or [ ]) ++ [
-              "test_execution_summary_with_logging"
-            ];
-          });
-        })
-      ];
     })
   ];
 

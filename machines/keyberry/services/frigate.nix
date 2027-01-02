@@ -22,6 +22,8 @@ let
   ]) cameras);
 in
 {
+  imports = [ ../../../modules/grain-test-race.nix ];
+
   sops.secrets."imou.credentials" = { };
   sops.templates."go2rtc.env" = {
     content = "IMOU_CREDENTIALS=${config.sops.placeholder."imou.credentials"}";
