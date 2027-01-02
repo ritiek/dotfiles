@@ -73,6 +73,8 @@ lib.mkMerge [
       RestartMaxDelaySec = lib.mkOverride 90 "1m";
       RestartSec = lib.mkOverride 90 "100ms";
       RestartSteps = lib.mkOverride 90 9;
+      # v10 runs under `concurrently`, which exits 1 on the SIGTERM of an idle stop.
+      SuccessExitStatus = lib.mkForce "1 137 143";
     };
     after = [
       "docker-network-ryot_default.service"
