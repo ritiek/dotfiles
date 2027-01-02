@@ -42,12 +42,12 @@ let
 
   paroli = pkgs.stdenv.mkDerivation {
     pname = "paroli";
-    version = "0-unstable-2026-02-28";
+    version = "0-unstable-2026-12-01";
     src = pkgs.fetchFromGitHub {
       owner = "marty1885";
       repo = "paroli";
-      rev = "0bf1f9f80acb69c47b0dc3a50a6ed2c302b253ef";
-      hash = "sha256-YHGZz45T7wsSuhb+FK1ol9WNOKP5MW3J63O+DYNITf0=";
+      rev = "085b51ab07d81cc37824e8dc63e1b21e935dcb00";
+      hash = "sha256-mkwoQyDeSQfqGKbWVdPQTcph9MbfjBaOsPtEq7TiiC0=";
     };
 
     # xtensor >= 0.26 moved its headers into subdirectories.
