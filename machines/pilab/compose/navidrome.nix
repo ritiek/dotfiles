@@ -34,7 +34,7 @@ in lib.mkMerge [
   virtualisation.oci-containers.backend = "docker";
 
   virtualisation.oci-containers.containers."navidrome" = {
-    image = "deluan/navidrome:0.65.0";
+    image = "deluan/navidrome:0.66.0";
     environment = {
       "ND_BASEURL" = "";
       "ND_LOGLEVEL" = "info";
