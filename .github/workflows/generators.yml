@@ -128,7 +128,7 @@ jobs:
       contents: "read"
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v5
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           verbose: 'true'
           remove-dotnet: 'true'
@@ -181,7 +181,7 @@ jobs:
       contents: "read"
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v5
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           verbose: 'true'
           remove-dotnet: 'true'
@@ -234,7 +234,7 @@ jobs:
       contents: "read"
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v5
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           verbose: 'true'
           remove-dotnet: 'true'
@@ -472,7 +472,7 @@ jobs:
       contents: "read"
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v5
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           verbose: 'true'
           remove-dotnet: 'true'
@@ -526,7 +526,7 @@ jobs:
       contents: "read"
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v5
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           verbose: 'true'
           remove-dotnet: 'true'
@@ -579,7 +579,7 @@ jobs:
       contents: "read"
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v5
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           verbose: 'true'
           remove-dotnet: 'true'
@@ -632,7 +632,7 @@ jobs:
       contents: "read"
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v5
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           verbose: 'true'
           remove-dotnet: 'true'
@@ -685,7 +685,7 @@ jobs:
       contents: "read"
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v5
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           verbose: 'true'
           remove-dotnet: 'true'
