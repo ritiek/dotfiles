@@ -49,13 +49,6 @@
   nixpkgs.overlays = [
     inputs.nur.overlays.default
     inputs.nixpkgs-wayland.overlay
-    # Apple's display driver has no gamma table, only a colour matrix, so night light needs
-    # niri c7616326 and its three parent commits. Drop once nixpkgs has a niri newer than 26.04.
-    (_final: prev: {
-      niri = prev.niri.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ../../niri-ctm-night-light.patch ];
-      });
-    })
     (final: _prev: {
       unstable = import inputs.unstable {
         inherit (final) system;
