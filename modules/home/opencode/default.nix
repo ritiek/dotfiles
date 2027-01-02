@@ -841,8 +841,12 @@ in
             bash = false;
             playwright_browser_install = false;
           };
-          # No explore: it has shell access.
-          permission.task = onlyLaunch [ "research" "critic" "browser" ];
+          permission = {
+            # No explore: it has shell access.
+            task = onlyLaunch [ "research" "critic" "browser" ];
+            # Since 2.6 scripts can start and prompt sessions of any agent.
+            "opencode_*" = "deny";
+          };
         };
         # mcpless = {
         #   mode = "primary";
