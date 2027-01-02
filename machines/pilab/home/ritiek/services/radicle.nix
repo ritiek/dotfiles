@@ -12,9 +12,10 @@ in
   };
   services.radicle.node.enable = true;
 
-  # Flagged for unencrypted private-repo traffic between nodes:
+  # Flagged for unencrypted, unauthenticated traffic between nodes. Every release is
+  # affected and the fix needs a new major version; drop this once that is packaged:
   # https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol
-  nixpkgs.config.permittedInsecurePackages = [ "radicle-node-1.10.3" ];
+  nixpkgs.config.permittedInsecurePackages = [ "radicle-node-1.12.0" ];
 
   sops.secrets."radicle.clawsiecats" = {};
 
