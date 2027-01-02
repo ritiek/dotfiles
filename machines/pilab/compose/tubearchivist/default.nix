@@ -71,7 +71,7 @@ lib.mkMerge [
 
   # Containers
   virtualisation.oci-containers.containers."archivist-es" = {
-    image = "docker.elastic.co/elasticsearch/elasticsearch:9.5.5";
+    image = "docker.elastic.co/elasticsearch/elasticsearch:9.5.9";
     environmentFiles = [
       config.sops.secrets."compose/tubearchivist.env".path
     ];
