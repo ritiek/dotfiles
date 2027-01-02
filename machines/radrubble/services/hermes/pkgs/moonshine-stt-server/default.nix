@@ -11,18 +11,18 @@
 }:
 
 let
-  # moonshine-voice 0.0.62 — manylinux_2_34 aarch64 wheel.
+  # moonshine-voice 0.1.6 — manylinux_2_34 aarch64 wheel.
   # Contains libmoonshine.so (ONNX Runtime-based native library) which
   # autoPatchelfHook rewrites so the .so finds libstdc++ and libz at their
   # Nix store paths (no LD_LIBRARY_PATH needed at runtime).
   moonshine-voice = python3Packages.buildPythonPackage rec {
     pname   = "moonshine-voice";
-    version = "0.0.62";
+    version = "0.1.6";
     format  = "wheel";
 
     src = fetchurl {
-      url    = "https://files.pythonhosted.org/packages/c5/6a/956ce3f5a4167a56e608e70e4add670c252a7c6eae0b85efb3e0fa44590e/moonshine_voice-0.0.62-py3-none-manylinux_2_34_aarch64.whl";
-      sha256 = "01qs5y2qjkx4zzbvgmch5mmgflr2dbfb93hj0vwn24l08kjd7anm";
+      url    = "https://files.pythonhosted.org/packages/83/88/c2088ad66599aa81db816a4c0f1d25d00d40d1d9781c76a132990a86bedd/moonshine_voice-0.1.6-py3-none-manylinux_2_34_aarch64.whl";
+      sha256 = "1zli512hr87z81l8ma1c9jhr49lgdhdcy98wd3j7h60zlqndigs1";
     };
 
     nativeBuildInputs = [ autoPatchelfHook ];
@@ -32,6 +32,7 @@ let
 
     propagatedBuildInputs = with python3Packages; [
       filelock
+      google-crc32c
       numpy
       platformdirs
       requests

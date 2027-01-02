@@ -15,8 +15,8 @@ let
     cp -r ${pkgs.fetchFromGitHub {
       owner = "NousResearch";
       repo = "hermes-labs-plugins";
-      rev = "f9fd3a3f3990369e7a8b01eccc7fd2eba9f10bc7";
-      hash = "sha256-PFfvtmqoOcGNidNXIa/d9dDAaPYJUjjuwl9WSgzP7iI=";
+      rev = "114e41d364297704c6da20bb7ca611fed70fe5d2";
+      hash = "sha256-RnG7c2wSN5dEICnhjN3AijwzJlgV1rJpWNCUrU0KJS4=";
     }}/github-copilot/. $out/
   '';
 
@@ -418,9 +418,9 @@ in
     # Upstream's flake builds with version 0.0.0, which fails every plugin's
     # requires_hermes check (homeassistant left core and needs >=0.21.5).
     # ponytail: hand-set, bump with the hermes-agent input (locked rev is
-    # v1.0.2 + 397 commits).
+    # v1.1.3 + 57 commits).
     package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
-      version = "1.0.2";
+      version = "1.1.3";
     };
 
     extraDependencyGroups = [ "matrix" "anthropic" ];

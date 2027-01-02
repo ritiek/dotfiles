@@ -245,14 +245,6 @@
       inputs.flake-utils.follows = "flake-utils";
     };
 
-    # XXX: Switch back to vanilla rbw from nixpkgs once this PR gets merged
-    # and released:
-    # https://github.com/doy/rbw/pull/280
-    rbw = {
-      url = "github:natsukagami/rbw/fix-repeat-password-prompt";
-      flake = false;
-    };
-
     sops-shell = {
       url = "github:ritiek/sops-shell";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -328,15 +320,15 @@
     packages = inputs.flake-utils.lib.eachDefaultSystemMap (system:
       let
         pkgs = import inputs.nixpkgs { inherit system; };
-        version = "0.2.9";
+        version = "1.0.12";
         binaries = {
           x86_64-linux = {
             url = "https://github.com/lightpanda-io/browser/releases/download/${version}/lightpanda-x86_64-linux";
-            hash = "sha256-VL65btP2Ob7MT9JjproKabYOXn4D72/lDZxjR6PqOV0=";
+            hash = "sha256-p7lsIxfwLojCaFh6GQeDS4jcuJcF1AK92JKGICAssGA=";
           };
           aarch64-linux = {
             url = "https://github.com/lightpanda-io/browser/releases/download/${version}/lightpanda-aarch64-linux";
-            hash = "sha256-jKHb2a+6w2hGbpWmCHyyiFyoTN08YphxebiycL4SAic=";
+            hash = "sha256-XyAy6RXpeT8SoMGX1g54hTeEBhtP0ZE/DqISrUwHsnQ=";
           };
         };
         platformBin = binaries.${system} or null;

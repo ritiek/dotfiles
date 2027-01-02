@@ -11,8 +11,8 @@ let
   webkitty = pkgs.fetchFromGitHub {
     owner = "ArabPixel";
     repo = "WebKitty";
-    rev = "b44d2a2ae56032578ea44c6e7d578d1ad6a555de";
-    hash = "sha256-bexDCU5sn99MrsOUZqMrIoPKfQ59YOJZn07FJ/JVA+8=";
+    rev = "dca53fd56be9fee76b3596b84f8184c4526b0ca9";
+    hash = "sha256-IeUcQV7ct3lka2JZLoTMk24UuulT43cBTeFtbI76ugo=";
   };
   blocked = [
     "playstation.net" "playstation.com" "psndl.net" "sonyentertainmentnetwork.com"

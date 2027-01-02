@@ -1798,23 +1798,6 @@
         "type": "github"
       }
     },
-    "rbw": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1757680732,
-        "narHash": "sha256-W+XnriAdCao8OVUz7Wz3+aVQUXP+4WCJNvuMs1MMHuY=",
-        "owner": "natsukagami",
-        "repo": "rbw",
-        "rev": "4f654938d1845d1be51a02791914227c3862d0e4",
-        "type": "github"
-      },
-      "original": {
-        "owner": "natsukagami",
-        "ref": "fix-repeat-password-prompt",
-        "repo": "rbw",
-        "type": "github"
-      }
-    },
     "rockchip": {
       "inputs": {
         "nixpkgsStable": "nixpkgsStable",
@@ -1876,7 +1859,6 @@
         "opencode-prefix-editor": "opencode-prefix-editor",
         "pi400kb-nix": "pi400kb-nix",
         "propnix": "propnix",
-        "rbw": "rbw",
         "rockchip": "rockchip",
         "rosa-flake-pkgs": "rosa-flake-pkgs",
         "rose-pine-hyprcursor": "rose-pine-hyprcursor",
