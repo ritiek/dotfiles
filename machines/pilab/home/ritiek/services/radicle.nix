@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 let
   radicleKeysDir = "${config.home.homeDirectory}/.radicle/keys";
 in
@@ -51,5 +51,7 @@ in
       After = [ "radicle-setup-keys.service" ];
       Wants = [ "radicle-setup-keys.service" ];
     };
+    # Installed but never started on its own: see the vulnerability above.
+    Install.WantedBy = lib.mkForce [ ];
   };
 }
