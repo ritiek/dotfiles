@@ -2,7 +2,7 @@
 
 let
   # sitecustomize.py: detail-auto overlay loader + context-limit guard.
-  hermesSitecustomize = pkgs.callPackage ./patches/sitecustomize { };
+  hermesSitecustomize = pkgs.callPackage ./patches/sitecustomize { src = inputs.hermes-agent; };
 
   # Patch for detail: "auto" on image_url blocks — reduces token bloat from
   # full-resolution image tokenization (25-60x reduction).
