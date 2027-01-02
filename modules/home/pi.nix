@@ -13,7 +13,7 @@
       nixos.command = "${pkgs.mcp-nixos}/bin/mcp-nixos";
       context7.command = "${inputs.mcp-servers-nix.packages.${pkgs.stdenv.hostPlatform.system}.context7-mcp}/bin/context7-mcp";
       codegraph = {
-        command = "${inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codegraph}/bin/codegraph";
+        command = "${import ./codegraph.nix { inherit inputs pkgs; }}/bin/codegraph";
         args = [ "serve" "--mcp" ];
       };
       pdfvision = {
