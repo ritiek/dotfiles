@@ -81,8 +81,8 @@ let
 
   # REA (github:morluto/rea). The npm tarball bundles its deps and the skill.
   rea = pkgs.fetchzip {
-    url = "https://registry.npmjs.org/rea-agents/-/rea-agents-6.10.1.tgz";
-    hash = "sha256-C4iPchmp1pFVe7eCRJZoatRPHe08yp5T09DsAAjJbPk=";
+    url = "https://registry.npmjs.org/rea-agents/-/rea-agents-7.2.0.tgz";
+    hash = "sha256-jM8eSQJimQe/qfPbtZNitdHH8UywThJ/94n8xu4p3Ig=";
   };
 
   # OpenCode Browse: drives the running Zen through its extension (modules/home/zen-browser.nix,
