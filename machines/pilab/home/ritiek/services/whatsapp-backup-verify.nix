@@ -1,41 +1,16 @@
 { config, pkgs, lib, inputs, ... }:
 
 let
-  whatsapp-chat-exporter-dev = (pkgs.python3Packages.buildPythonPackage {
-    # $ whatsapp-chat-exporter \
-    #   --android \
-    #   --key $(cat key.txt) \
-    #   --backup msgstore.db.crypt15 \
-    #   --include "0000000000" \
-    #   --output /tmp
-    pname = "whatsapp-chat-exporter";
-    version = "dev";
-    format = "pyproject";
-
-    src = pkgs.fetchFromGitHub {
-      owner = "KnugiHK";
-      repo = "WhatsApp-Chat-Exporter";
-      rev = "9f321384ece48e262d325b80b1fb1669cf90dae3";   # branch: dev (1st March, 2025)
-      sha256 = "sha256-/ul132+qQxJBrexlArJMH0vfmPGDiXdvnhgxeue7WIA=";
-    };
-
-    nativeBuildInputs = with pkgs.python3Packages; [
-      setuptools
-      pip
-      wheel
-    ];
-
-    propagatedBuildInputs = with pkgs.python3Packages; [
-      jinja2
-      bleach
-      pycryptodome
-      javaobj-py3
-      vobject
-    ];
-  });
+  # $ whatsapp-chat-exporter \
+  #   --android \
+  #   --key $(cat key.txt) \
+  #   --backup msgstore.db.crypt15 \
+  #   --include "0000000000" \
+  #   --output /tmp
+  whatsapp-chat-exporter = pkgs.python3Packages.toPythonModule pkgs.whatsapp-chat-exporter;
 
   whatsapp-backup-verify = (pkgs.writers.writePython3Bin "whatsapp-backup-verify" {
-    libraries = with pkgs; [ whatsapp-chat-exporter-dev ]; } ''
+    libraries = [ whatsapp-chat-exporter ]; } ''
       from Whatsapp_Chat_Exporter.android_crypt import decrypt_backup
       from Whatsapp_Chat_Exporter.utility import Crypt
 
@@ -109,7 +84,7 @@ in
   sops.secrets."uptime-kuma.env" = {};
 
   home.packages = with pkgs; [
-    whatsapp-chat-exporter-dev
+    whatsapp-chat-exporter
     whatsapp-backup-verify
     whatsapp-backup-verify-latest-snapshot
     curl
