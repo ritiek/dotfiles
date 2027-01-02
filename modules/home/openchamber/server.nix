@@ -5,8 +5,6 @@ let
   connections = import ./connections.nix { inherit hostName lib pkgs; };
 
   openchamber = inputs.openchamber.packages.${pkgs.stdenv.hostPlatform.system}.openchamber.override {
-    # Baseline on the CPUs without AVX2.
-    inherit (pkgs) bun;
     # Our wrapped opencode, which exports the API keys. OpenChamber also restarts a running service
     # that is older than this one.
     opencodeCli = config.programs.opencode.package;
