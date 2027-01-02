@@ -107,23 +107,23 @@ let
   # model as chat, which the classify tool can't use) and to take its settings from the plugin
   # options: OpenCode sends unknown provider options along with a decision, which OpenAI rejects.
   models-discovery = pkgs.applyPatches {
-    name = "opencode-models-discovery-2.2.1";
+    name = "opencode-models-discovery-2.7.0";
     src = pkgs.fetchzip {
-      url = "https://registry.npmjs.org/opencode-models-discovery/-/opencode-models-discovery-2.2.1.tgz";
-      hash = "sha256-v3v53PlLjrt9crajBywOKzUtFBRoChXcH43/SQZMr24=";
+      url = "https://registry.npmjs.org/opencode-models-discovery/-/opencode-models-discovery-2.7.0.tgz";
+      hash = "sha256-9xkVuMmmc/YYCxfYyQz9G8Zkd+Y0QZB0DVdcoC7dqzE=";
     };
     postPatch = ''
       substituteInPlace dist/runtime.js --replace-fail \
-        'parseProviderDiscoveryOptions(settings.modelsDiscovery)' \
+        'parseProviderDiscoveryOptions(options2)' \
         'parseProviderDiscoveryOptions(ctx.options?.[entry.id])' --replace-fail \
-        '  const isReasoning = typeof resultDraft.reasoning === "boolean"' \
-        '  if (rawModel.architecture?.output_modalities?.includes("decision")) {
+        '  if (hasReasoning(resultDraft)) {' \
+        '  if (resultDraft.raw.architecture?.output_modalities?.includes("decision")) {
           mapped.type = "decision";
           mapped.package = "@opencode/ai/providers/openai/decisions";
           capabilities.tools = false;
           capabilities.output = ["decision"];
         }
-        const isReasoning = typeof resultDraft.reasoning === "boolean"'
+        if (hasReasoning(resultDraft)) {'
     '';
   };
 
@@ -919,9 +919,9 @@ in
         # the old one:
         #   opencode auth login anthropic --method claude-code
         #   opencode auth logout anthropic OAuth
-        "opencode-claude-auth@3.0.0"
+        "opencode-claude-auth@3.0.1"
         # "@tarquinen/opencode-dcp@3.2.0"
-        "@dietrichgebert/ponytail@5.3.3"
+        "@dietrichgebert/ponytail@5.4.0"
         # /edit-prefix: edit the system prompt and history the model sees in $EDITOR.
         "${inputs.opencode-prefix-editor.packages.${pkgs.stdenv.hostPlatform.system}.default}"
         "opencode-handoff@0.7.0"
