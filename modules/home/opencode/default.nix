@@ -89,11 +89,11 @@ let
   # bump both together). Pair once per machine with `browse firefox --webext --no-open`.
   hasZen = config.programs.zen-browser.enable or false;
   browse = let
-    version = "0.5.2";
+    version = "0.5.5";
     # The musl builds are static, so they run on NixOS unpatched.
     dist = {
-      x86_64-linux = { arch = "x64"; hash = "sha256-Tq7tXoZ5tnTNYG6S72cNOt8T16QaXUgrQpEQ4KYhdgg="; };
-      aarch64-linux = { arch = "arm64"; hash = "sha256-g3A3ynrH2oXxSW8OMIQ+8ySoYuH1rsegymMfZQAnsp0="; };
+      x86_64-linux = { arch = "x64"; hash = "sha256-Mj4sseDVk+ofArQvhYsFYkPqjO9+DqYdK84kQogyKdQ="; };
+      aarch64-linux = { arch = "arm64"; hash = "sha256-XiZEeI4QIzccWNw+OHlguIuGkj1CRHstaHj+BphqFo0="; };
     }.${pkgs.stdenv.hostPlatform.system};
     src = pkgs.fetchzip {
       url = "https://registry.npmjs.org/@opencode/browse-linux-${dist.arch}-musl/-/browse-linux-${dist.arch}-musl-${version}.tgz";

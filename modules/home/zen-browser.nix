@@ -207,10 +207,10 @@
         # Bump together with the CLI in modules/home/opencode.
         (buildFirefoxXpiAddon {
           pname = "opencode-browse";
-          version = "0.5.2";
+          version = "0.5.5";
           addonId = "browse@anoma.ly";
-          url = "https://addons.mozilla.org/firefox/downloads/file/5457891/opencode_browse-0.5.2.xpi";
-          sha256 = "sha256-1BNuG10EdtHc8vPuhmlkF5NJI3yH6uKQ/akp6rrzsCg=";
+          url = "https://addons.mozilla.org/firefox/downloads/file/5512537/opencode_browse-0.5.5.xpi";
+          sha256 = "sha256-996CsF7qzak769JRZaeX0LoPCHLhHn5jqdD1D1LmigM=";
           meta = {};
         })
       ];
