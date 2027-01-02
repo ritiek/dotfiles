@@ -515,7 +515,7 @@ in
             "${pkgs.nodejs_24}/bin/node"
             "${pkgs.nodejs_24}/bin/npx"
             "-y"
-            "@z_ai/mcp-server@0.1.4"
+            "@z_ai/mcp-server@0.1.6"
           ];
           environment = {
             # PATH = "${pkgs.bash}/bin:${pkgs.nodejs_24}/bin";
@@ -555,7 +555,7 @@ in
               "${pkgs.uv}/bin/uvx"
               "--from"
               # Pinned: unpinned + --refresh ran upstream HEAD on every start.
-              "git+https://github.com/Shelpuk-AI-Technology-Consulting/kindly-web-search-mcp-server@72a3e059bbddc42436efa1575e0895a30a62c351"
+              "git+https://github.com/Shelpuk-AI-Technology-Consulting/kindly-web-search-mcp-server@b74161f06791a8521f6b3b2276ad8a0e3ee4c48b"
               "kindly-web-search-mcp-server"
               "start-mcp-server"
             ];
@@ -642,7 +642,7 @@ in
             "${pkgs.nodejs_24}/bin/node"
             "${pkgs.nodejs_24}/bin/npx"
             "-y"
-            "@baruchiro/paperless-mcp@2.2.1"
+            "@baruchiro/paperless-mcp@2.3.1"
           ];
           environment = {
             PATH = pkgs.lib.makeBinPath [

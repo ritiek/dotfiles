@@ -278,7 +278,7 @@
           "${pkgs.nodejs_24}/bin/node"
           "${pkgs.nodejs_24}/bin/npx"
           "-y"
-          "@arizeai/phoenix-mcp@4.3.13"
+          "@arizeai/phoenix-mcp@4.3.20"
           "--baseUrl"
           "{file:${config.sops.secrets."phoenix_mcp.url".path}}"
           "--apiKey"
