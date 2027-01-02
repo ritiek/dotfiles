@@ -1627,16 +1627,16 @@
         "opencode": "opencode"
       },
       "locked": {
-        "lastModified": 1798112373,
-        "narHash": "sha256-QozZ5d4SxcQTkuHx8IwdhbStk6jutNHgyhIpOmPydgI=",
+        "lastModified": 1798323306,
+        "narHash": "sha256-6HPgONn2O3qLxJF2DvD4fN8jJGBAh8+kQP/B2+cJMZI=",
         "owner": "openchamber",
         "repo": "openchamber",
-        "rev": "8b3079b45478bfd76d7d370b6588a8dcf0f2aa54",
+        "rev": "39b3bfa64cb8a92a48186c26ebb1e2e6e6b72bd7",
         "type": "github"
       },
       "original": {
         "owner": "openchamber",
-        "ref": "v2.12.0",
+        "ref": "v2.12.1",
         "repo": "openchamber",
         "type": "github"
       }
